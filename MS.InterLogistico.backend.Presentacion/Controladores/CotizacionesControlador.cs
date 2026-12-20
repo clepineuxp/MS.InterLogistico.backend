@@ -12,6 +12,8 @@ public sealed class CotizacionesControlador(ICotizarPaquete cotizarPaquete, ICon
 {
     [HttpGet("parametros")]
     [ProducesResponseType<ParametrosCotizacionDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ParametrosCotizacionDto>> ConsultarParametros(CancellationToken cancelacion)
     {
         Response.Headers.CacheControl = "no-store";
@@ -22,6 +24,8 @@ public sealed class CotizacionesControlador(ICotizarPaquete cotizarPaquete, ICon
     [ProducesResponseType<ResultadoCotizacionDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ResultadoCotizacionDto>> Cotizar(SolicitudCotizacionDto solicitud, CancellationToken cancelacion)
     {
         Response.Headers.CacheControl = "no-store";

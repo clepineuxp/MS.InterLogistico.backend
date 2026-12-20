@@ -13,6 +13,7 @@ public sealed class CiudadesControlador(IConsultarCiudades consultar) : Controll
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<CiudadDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<IReadOnlyList<CiudadDto>>> Listar(CancellationToken cancelacion)
     {
         Response.Headers.CacheControl = "no-store";

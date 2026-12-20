@@ -4,7 +4,7 @@ API REST en .NET 10 con arquitectura hexagonal, autenticación JWT y persistenci
 
 ## Preparación y ejecución
 
-Requisitos: SDK .NET 10, PowerShell, SQL Server y acceso integrado de Windows a la instancia local. La carpeta de trabajo es `C:\Users\clepi\Proyectos\Interrapidisimo\backend`.
+Requisitos: SDK .NET 10, PowerShell, SQL Server y acceso integrado de Windows a la instancia local. Ejecutar los comandos desde la raíz del repositorio backend.
 
 ```powershell
 dotnet restore MS.InterLogistico.backend.slnx --locked-mode
@@ -14,7 +14,7 @@ dotnet dev-certs https --trust
 dotnet run --project MS.InterLogistico.backend.Presentacion --launch-profile https
 ```
 
-El perfil HTTPS usa el entorno `Development`, escucha en `https://localhost:7092` y redirige desde `http://localhost:5092`. Swagger está en `https://localhost:7092/swagger` únicamente durante desarrollo.
+El perfil HTTPS usa el entorno `Development`, escucha en `https://localhost:7092` y redirige desde `http://localhost:5092`. Swagger está en `https://localhost:7092/swagger` únicamente durante desarrollo, con esquema Bearer JWT (`SeguridadSwaggerFiltro`) y ejemplos explícitos RFC 7807 `ProblemDetails` / `ValidationProblemDetails` para `400`, `401`, `404`, `409`, `422`, `429`, `500` y `503` (`EjemplosErrorSwaggerFiltro`).
 
 El script de configuración genera una clave JWT aleatoria de 64 bytes y guarda la contraseña del usuario inicial en `dotnet user-secrets`. Conserva los secretos existentes: ejecutarlo otra vez no rota la clave ni cambia la contraseña configurada. La clave de firma no se escribe en el repositorio ni se muestra en la salida.
 
@@ -172,6 +172,14 @@ Las capas se ubican directamente en la raíz y sus proyectos, ensamblados y name
 Dominio mantiene entidades, DTOs, enums y contratos; no referencia JWT, Identity ni EF Core. La única dependencia técnica de Dominio sigue siendo la abstracción de DI utilizada por `DominioModulo`. Aplicacion decide si el usuario puede autenticarse y utiliza puertos para consultar usuarios, verificar contraseñas y emitir tokens. Infraestructura implementa estos puertos con las bibliotecas establecidas y SQL Server. Presentacion enlaza y valida la configuración, expone controladores y configura JWT Bearer, autorización, errores, límites y Swagger.
 
 Los modelos de opciones específicos del adaptador se encuentran en Infraestructura; la lectura y validación de la configuración del sistema están en Presentacion. El nombre normalizado se calcula mediante el servicio de Aplicacion definido en Dominio, que también consume la carga inicial sin introducir una dependencia de Infraestructura hacia Aplicacion.
+
+## Decisiones arquitectónicas y justificación
+
+- **Núcleo puro de modelos/contratos en `Dominio` y reglas de negocio en `Aplicacion` (Opción B):** `MS.InterLogistico.backend.Dominio` almacena exclusivamente entidades puras, objetos de valor (`ContactoEnvio`), DTOs con validación de contrato, enums, expresiones de formato (`ReglasEntrada`) y los puertos/interfaces de casos de uso, servicios y repositorios, sin referencias a EF Core, HTTP ni adaptadores concretos. La lógica de negocio, la liquidación compartida (`LiquidacionPaqueteAyudante`, `PaqueteAyudante`, `ContactoEnvioAyudante`), los casos de uso y las excepciones de negocio residen en `MS.InterLogistico.backend.Aplicacion`. Esta decisión evita dispersar reglas u orquestación en entidades anémicas, garantiza el principio de **cero confianza en el cliente** recalculando y validando todo en servidor antes de persistir, permite probar la liquidación y sus límites de forma unitaria sin BD ni HTTP y mantiene intacta la dirección hexagonal de dependencias verificada automáticamente por `DependenciasPruebas`. La única dependencia técnica de `Dominio` es `Microsoft.Extensions.DependencyInjection.Abstractions` para conservar el mismo patrón modular `<NombreCapa>Modulo.Configurar` en las cuatro capas.
+- **Parametrización en SQL Server sin caché y carga inicial solo-inserción:** `RepositorioParametrosCotizacion` consulta `ParametrosCotizacion` y `RangosValorDeclarado` con `AsNoTracking()` en cada solicitud, sin caché en memoria. `UseSeeding` / `UseAsyncSeeding` verifican existencia por identificador o clave antes de insertar, de modo que modificar tarifas, rangos, IVA o `FactorVolumetrico` directamente en SQL se refleja de inmediato sin recompilar y no se sobrescribe al reiniciar.
+- **Separación de `CostosEnvios` y consecutivo transaccional desde `1000001`:** la tabla `CostosEnvios` guarda una fotografía inmutable del desglose confirmado al registrar, vinculada por FK compuesta `(Identificador, NumeroGuia)` a `Envios` e índice único sobre la guía. El incremento en `ConsecutivosEnvio` y la inserción de envío y costo comparten una misma transacción SQL: un fallo revierte todo y no consume números ni duplica guías.
+- **Política global `[Authorize]` con excepción explícita para el cotizador público:** todos los endpoints de registro de envíos, catálogo de ciudades, documentos y reportes exigen JWT Bearer válido y retornan `Cache-Control: no-store`. Solo el estado, el login y el cotizador rápido (`GET /api/cotizaciones/parametros` y `POST /api/cotizaciones`) son `[AllowAnonymous]` porque la portada pública permite estimar tarifas sin exponer datos de clientes ni registrar ventas.
+- **Manejo global de excepciones con `IExceptionHandler` y ejemplos RFC 7807 en Swagger:** `ManejadorExcepciones` traduce excepciones de negocio, validación, seguridad y disponibilidad a códigos HTTP semánticos (`400`, `401`, `403`, `404`, `409`, `422`, `429`, `500`, `503`) usando `ProblemDetails` con `traceId`. `EjemplosErrorSwaggerFiltro` publica payloads de ejemplo coherentes en OpenAPI para facilitar la integración y la sustentación.
 
 ## Pruebas y cobertura
 

@@ -19,6 +19,7 @@ public sealed class AutenticacionControlador(IAutenticarUsuario autenticarUsuari
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<RespuestaAutenticacionDto>> IniciarSesion(
         SolicitudAutenticacionDto solicitud, CancellationToken cancelacion)
     {
@@ -32,6 +33,7 @@ public sealed class AutenticacionControlador(IAutenticarUsuario autenticarUsuari
     [HttpGet("sesion")]
     [ProducesResponseType<UsuarioAutenticadoDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public ActionResult<UsuarioAutenticadoDto> ConsultarSesion()
     {
         UsuarioAutenticadoDto usuario = new(

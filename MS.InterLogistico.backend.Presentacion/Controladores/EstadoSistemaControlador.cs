@@ -12,6 +12,7 @@ public sealed class EstadoSistemaControlador(IConsultarEstadoSistema consultarEs
 {
     [HttpGet]
     [ProducesResponseType<EstadoSistemaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public ActionResult<EstadoSistemaDto> Consultar()
     {
         return Ok(consultarEstadoSistema.Ejecutar());
