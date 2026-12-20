@@ -48,7 +48,7 @@ public sealed class RegistrarEnvio(IRepositorioEnvios envios, IRepositorioCiudad
             Alto = paquete.Alto,
             Volumen = paquete.Largo * paquete.Ancho * paquete.Alto,
             ValorDeclarado = paquete.ValorDeclarado,
-            Liquidacion = new LiquidacionEnvio
+            Liquidacion = new CostoEnvio
             {
                 PesoBase = configuracion.PesoBase,
                 TarifaBase = configuracion.TarifaBase,

@@ -1,4 +1,4 @@
-﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (
         [MigrationId] nvarchar(150) NOT NULL,
@@ -282,6 +282,248 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261220052126_CompatibilizarGuiasYCobros', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220170107_AgregarFactorVolumetrico'
+)
+BEGIN
+    ALTER TABLE [ParametrosCotizacion] ADD [FactorVolumetrico] decimal(18,3) NOT NULL DEFAULT 6000.0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220170107_AgregarFactorVolumetrico'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220170107_AgregarFactorVolumetrico', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    EXEC(N'IF EXISTS (SELECT 1 FROM [Envios] WHERE
+        ([Liquidacion_PesoBase] IS NOT NULL OR [Liquidacion_TarifaBase] IS NOT NULL OR [Liquidacion_ValorKilogramoAdicional] IS NOT NULL OR [Liquidacion_ValorBruto] IS NOT NULL OR [Liquidacion_PorcentajeRecargo] IS NOT NULL OR [Liquidacion_CargoValorDeclarado] IS NOT NULL OR [Liquidacion_Subtotal] IS NOT NULL OR [Liquidacion_PorcentajeIva] IS NOT NULL OR [Liquidacion_Iva] IS NOT NULL OR [Liquidacion_Total] IS NOT NULL) AND
+        ([Liquidacion_PesoBase] IS NULL OR [Liquidacion_TarifaBase] IS NULL OR [Liquidacion_ValorKilogramoAdicional] IS NULL OR [Liquidacion_ValorBruto] IS NULL OR [Liquidacion_PorcentajeRecargo] IS NULL OR [Liquidacion_CargoValorDeclarado] IS NULL OR [Liquidacion_Subtotal] IS NULL OR [Liquidacion_PorcentajeIva] IS NULL OR [Liquidacion_Iva] IS NULL OR [Liquidacion_Total] IS NULL))
+        THROW 51001, N''Hay liquidaciones incompletas en Envios. Revise los datos antes de migrar.'', 1;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    ALTER TABLE [Envios] ADD CONSTRAINT [AK_Envios_Identificador_NumeroGuia] UNIQUE ([Identificador], [NumeroGuia]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    CREATE TABLE [CostosEnvios] (
+        [Identificador] uniqueidentifier NOT NULL,
+        [NumeroGuia] bigint NOT NULL,
+        [PesoBase] decimal(18,3) NOT NULL,
+        [TarifaBase] decimal(18,2) NOT NULL,
+        [ValorKilogramoAdicional] decimal(18,2) NOT NULL,
+        [ValorBruto] decimal(18,2) NOT NULL,
+        [PorcentajeRecargo] decimal(9,6) NOT NULL,
+        [CargoValorDeclarado] decimal(18,2) NOT NULL,
+        [Subtotal] decimal(18,2) NOT NULL,
+        [PorcentajeIva] decimal(9,6) NOT NULL,
+        [Iva] decimal(18,2) NOT NULL,
+        [Total] decimal(18,2) NOT NULL,
+        CONSTRAINT [PK_CostosEnvios] PRIMARY KEY ([Identificador]),
+        CONSTRAINT [FK_CostosEnvios_Envios_Identificador_NumeroGuia] FOREIGN KEY ([Identificador], [NumeroGuia]) REFERENCES [Envios] ([Identificador], [NumeroGuia]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_CostosEnvios_Identificador_NumeroGuia] ON [CostosEnvios] ([Identificador], [NumeroGuia]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_CostosEnvios_NumeroGuia] ON [CostosEnvios] ([NumeroGuia]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    EXEC(N'INSERT INTO [CostosEnvios] ([Identificador], [NumeroGuia], [PesoBase], [TarifaBase], [ValorKilogramoAdicional], [ValorBruto], [PorcentajeRecargo], [CargoValorDeclarado], [Subtotal], [PorcentajeIva], [Iva], [Total])
+        SELECT [Identificador], [NumeroGuia], [Liquidacion_PesoBase], [Liquidacion_TarifaBase], [Liquidacion_ValorKilogramoAdicional], [Liquidacion_ValorBruto], [Liquidacion_PorcentajeRecargo], [Liquidacion_CargoValorDeclarado], [Liquidacion_Subtotal], [Liquidacion_PorcentajeIva], [Liquidacion_Iva], [Liquidacion_Total]
+        FROM [Envios] WHERE [Liquidacion_Total] IS NOT NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var nvarchar(max);
+    SELECT @var = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_CargoValorDeclarado');
+    IF @var IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_CargoValorDeclarado];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var1 nvarchar(max);
+    SELECT @var1 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_Iva');
+    IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var1 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_Iva];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var2 nvarchar(max);
+    SELECT @var2 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_PesoBase');
+    IF @var2 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var2 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_PesoBase];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var3 nvarchar(max);
+    SELECT @var3 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_PorcentajeIva');
+    IF @var3 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var3 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_PorcentajeIva];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var4 nvarchar(max);
+    SELECT @var4 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_PorcentajeRecargo');
+    IF @var4 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var4 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_PorcentajeRecargo];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var5 nvarchar(max);
+    SELECT @var5 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_Subtotal');
+    IF @var5 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var5 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_Subtotal];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var6 nvarchar(max);
+    SELECT @var6 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_TarifaBase');
+    IF @var6 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var6 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_TarifaBase];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var7 nvarchar(max);
+    SELECT @var7 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_Total');
+    IF @var7 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var7 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_Total];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var8 nvarchar(max);
+    SELECT @var8 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_ValorBruto');
+    IF @var8 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var8 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_ValorBruto];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    DECLARE @var9 nvarchar(max);
+    SELECT @var9 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Envios]') AND [c].[name] = N'Liquidacion_ValorKilogramoAdicional');
+    IF @var9 IS NOT NULL EXEC(N'ALTER TABLE [Envios] DROP CONSTRAINT ' + @var9 + ';');
+    ALTER TABLE [Envios] DROP COLUMN [Liquidacion_ValorKilogramoAdicional];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220171210_SepararCostosEnvios'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220171210_SepararCostosEnvios', N'10.0.16');
 END;
 
 COMMIT;

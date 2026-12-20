@@ -58,6 +58,65 @@ namespace MS.InterLogistico.backend.Infraestructura.Persistencia.Migraciones
                     entidad.ToTable("ConsecutivosEnvio", (string)null);
                 });
 
+            constructor.Entity("MS.InterLogistico.backend.Dominio.Entidades.CostoEnvio", (EntityTypeBuilder entidad) =>
+                {
+                    entidad.Property<Guid>("Identificador")
+                        .HasColumnType("uniqueidentifier");
+
+                    entidad.Property<decimal>("CargoValorDeclarado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    entidad.Property<decimal>("Iva")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    entidad.Property<long>("NumeroGuia")
+                        .HasColumnType("bigint");
+
+                    entidad.Property<decimal>("PesoBase")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    entidad.Property<decimal>("PorcentajeIva")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    entidad.Property<decimal>("PorcentajeRecargo")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    entidad.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    entidad.Property<decimal>("TarifaBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    entidad.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    entidad.Property<decimal>("ValorBruto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    entidad.Property<decimal>("ValorKilogramoAdicional")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    entidad.HasKey("Identificador");
+
+                    entidad.HasIndex("NumeroGuia")
+                        .IsUnique();
+
+                    entidad.HasIndex("Identificador", "NumeroGuia")
+                        .IsUnique();
+
+                    entidad.ToTable("CostosEnvios", (string)null);
+                });
+
             constructor.Entity("MS.InterLogistico.backend.Dominio.Entidades.Envio", (EntityTypeBuilder entidad) =>
                 {
                     entidad.Property<Guid>("Identificador")
@@ -113,6 +172,10 @@ namespace MS.InterLogistico.backend.Infraestructura.Persistencia.Migraciones
                 {
                     entidad.Property<int>("Identificador")
                         .HasColumnType("int");
+
+                    entidad.Property<decimal>("FactorVolumetrico")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
 
                     entidad.Property<decimal>("PesoBase")
                         .HasPrecision(18, 3)
@@ -209,6 +272,16 @@ namespace MS.InterLogistico.backend.Infraestructura.Persistencia.Migraciones
                     entidad.ToTable("Usuarios", (string)null);
                 });
 
+            constructor.Entity("MS.InterLogistico.backend.Dominio.Entidades.CostoEnvio", (EntityTypeBuilder entidad) =>
+                {
+                    entidad.HasOne("MS.InterLogistico.backend.Dominio.Entidades.Envio", null)
+                        .WithOne("Liquidacion")
+                        .HasForeignKey("MS.InterLogistico.backend.Dominio.Entidades.CostoEnvio", "Identificador", "NumeroGuia")
+                        .HasPrincipalKey("MS.InterLogistico.backend.Dominio.Entidades.Envio", "Identificador", "NumeroGuia")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             constructor.Entity("MS.InterLogistico.backend.Dominio.Entidades.Envio", (EntityTypeBuilder entidad) =>
                 {
                     entidad.HasOne("MS.InterLogistico.backend.Dominio.Entidades.Usuario", null)
@@ -216,59 +289,6 @@ namespace MS.InterLogistico.backend.Infraestructura.Persistencia.Migraciones
                         .HasForeignKey("OperadorIdentificador")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    entidad.OwnsOne("MS.InterLogistico.backend.Dominio.Common.LiquidacionEnvio", "Liquidacion", (OwnedNavigationBuilder contacto) =>
-                        {
-                            contacto.Property<Guid>("EnvioIdentificador")
-                                .HasColumnType("uniqueidentifier");
-
-                            contacto.Property<decimal>("CargoValorDeclarado")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(18,2)");
-
-                            contacto.Property<decimal>("Iva")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(18,2)");
-
-                            contacto.Property<decimal>("PesoBase")
-                                .HasPrecision(18, 3)
-                                .HasColumnType("decimal(18,3)");
-
-                            contacto.Property<decimal>("PorcentajeIva")
-                                .HasPrecision(9, 6)
-                                .HasColumnType("decimal(9,6)");
-
-                            contacto.Property<decimal>("PorcentajeRecargo")
-                                .HasPrecision(9, 6)
-                                .HasColumnType("decimal(9,6)");
-
-                            contacto.Property<decimal>("Subtotal")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(18,2)");
-
-                            contacto.Property<decimal>("TarifaBase")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(18,2)");
-
-                            contacto.Property<decimal>("Total")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(18,2)");
-
-                            contacto.Property<decimal>("ValorBruto")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(18,2)");
-
-                            contacto.Property<decimal>("ValorKilogramoAdicional")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(18,2)");
-
-                            contacto.HasKey("EnvioIdentificador");
-
-                            contacto.ToTable("Envios");
-
-                            contacto.WithOwner()
-                                .HasForeignKey("EnvioIdentificador");
-                        });
 
                     entidad.OwnsOne("MS.InterLogistico.backend.Dominio.Common.ContactoEnvio", "Destinatario", (OwnedNavigationBuilder contacto) =>
                         {
@@ -407,8 +427,6 @@ namespace MS.InterLogistico.backend.Infraestructura.Persistencia.Migraciones
                     entidad.Navigation("Destinatario")
                         .IsRequired();
 
-                    entidad.Navigation("Liquidacion");
-
                     entidad.Navigation("Remitente")
                         .IsRequired();
                 });
@@ -420,6 +438,11 @@ namespace MS.InterLogistico.backend.Infraestructura.Persistencia.Migraciones
                         .HasForeignKey("ParametrosCotizacionIdentificador")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            constructor.Entity("MS.InterLogistico.backend.Dominio.Entidades.Envio", (EntityTypeBuilder entidad) =>
+                {
+                    entidad.Navigation("Liquidacion");
                 });
 
             constructor.Entity("MS.InterLogistico.backend.Dominio.Entidades.ParametrosCotizacion", (EntityTypeBuilder entidad) =>

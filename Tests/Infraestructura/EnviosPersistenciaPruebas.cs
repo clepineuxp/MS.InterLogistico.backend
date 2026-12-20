@@ -70,6 +70,10 @@ public sealed class EnviosPersistenciaPruebas
         Assert.Equal(54085.50m, respuesta.Cobro.Total);
         Assert.Equal(respuesta.Cobro.Total, persistido.Liquidacion!.Total);
         Assert.Equal(45000, persistido.Liquidacion.TarifaBase);
+        CostoEnvio costo = await contexto.CostosEnvios.SingleAsync();
+        Assert.Equal(persistido.Identificador, costo.Identificador);
+        Assert.Equal(persistido.NumeroGuia, costo.NumeroGuia);
+        Assert.Equal(respuesta.Cobro.Total, costo.Total);
         Assert.Equal(usuario.Identificador, persistido.OperadorIdentificador);
         Assert.Equal(0.024m, persistido.Volumen);
         Assert.Equal(80000, persistido.ValorDeclarado);

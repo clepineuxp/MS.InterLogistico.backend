@@ -71,6 +71,7 @@ public sealed class CotizarPaquetePruebas
         Assert.Equal(60690m, (await caso.EjecutarAsync(solicitud, CancellationToken.None)).Total);
         ParametrosCotizacionDto parametros = await new ConsultarParametrosCotizacion(repositorio).EjecutarAsync(CancellationToken.None);
         Assert.Equal(50000, parametros.TarifaBase);
+        Assert.Equal(6000, parametros.FactorVolumetrico);
         Assert.Equal(0.02m, parametros.Rangos[0].Porcentaje);
         Assert.Equal(5, parametros.Rangos.Count);
     }
@@ -90,6 +91,7 @@ public sealed class CotizarPaquetePruebas
     [InlineData("porcentaje-negativo")]
     [InlineData("porcentaje-excesivo")]
     [InlineData("sin-cobertura")]
+    [InlineData("factor-volumetrico")]
     public async Task Parametros_RechazaConfiguracionIncompletaOInconsistente(string escenario)
     {
         RepositorioParametrosPruebas repositorio = new();
@@ -99,6 +101,7 @@ public sealed class CotizarPaquetePruebas
             case "ausentes": repositorio.Parametros = null; break;
             case "tarifa": parametros.TarifaBase = 0; break;
             case "peso": parametros.PesoBase = 0; break;
+            case "factor-volumetrico": parametros.FactorVolumetrico = 0; break;
             case "kilogramo": parametros.ValorKilogramoAdicional = -1; break;
             case "declarado": parametros.ValorDeclaradoMaximo = 0; break;
             case "volumen": parametros.VolumenMaximo = 0; break;
@@ -114,4 +117,25 @@ public sealed class CotizarPaquetePruebas
         await Assert.ThrowsAsync<ParametrosCotizacionNoDisponiblesExcepcion>(() =>
             new ConsultarParametrosCotizacion(repositorio).EjecutarAsync(CancellationToken.None));
     }
+    [Theory]
+    [InlineData(5, 2000, 0.015, 0.19, 1001, 15.02, 193.04, 1209.06)]
+    [InlineData(5.005, 2000, 0.015, 0.19, 1011, 15.17, 194.97, 1221.14)]
+    [InlineData(5, 2000, 0, 0.015, 1001, 0, 15.02, 1016.02)]
+    [InlineData(5.5, 2.01, 0, 0, 1002.01, 0, 0, 1002.01)]
+    public async Task Cotizar_RedondeaMediosCentavosEnPesoRecargoEIva(decimal peso, decimal tarifaAdicional,
+        decimal porcentajeRecargo, decimal porcentajeIva, decimal bruto, decimal cargo, decimal iva, decimal total)
+    {
+        RepositorioParametrosPruebas repositorio = new();
+        repositorio.Parametros!.TarifaBase = 1001;
+        repositorio.Parametros.ValorKilogramoAdicional = tarifaAdicional;
+        repositorio.Parametros.TasaIva = porcentajeIva;
+        repositorio.Parametros.Rangos.First().Porcentaje = porcentajeRecargo;
+        ResultadoCotizacionDto resultado = await new CotizarPaquete(repositorio).EjecutarAsync(
+            new SolicitudCotizacionDto(peso, 0.4m, 0.3m, 0.2m, 80000), CancellationToken.None);
+        Assert.Equal(bruto, resultado.ValorBruto);
+        Assert.Equal(cargo, resultado.CargoValorDeclarado);
+        Assert.Equal(iva, resultado.Iva);
+        Assert.Equal(total, resultado.Total);
+    }
+
 }

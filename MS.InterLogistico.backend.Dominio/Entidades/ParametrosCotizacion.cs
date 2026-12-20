@@ -9,5 +9,6 @@ public sealed class ParametrosCotizacion
     public decimal ValorDeclaradoMaximo { get; set; }
     public decimal VolumenMaximo { get; set; }
     public decimal TasaIva { get; set; }
+    public decimal FactorVolumetrico { get; set; }
     public ICollection<RangoValorDeclarado> Rangos { get; set; } = new List<RangoValorDeclarado>();
 }

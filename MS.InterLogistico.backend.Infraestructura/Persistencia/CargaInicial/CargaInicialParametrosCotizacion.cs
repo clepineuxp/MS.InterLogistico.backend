@@ -36,6 +36,7 @@ public sealed class CargaInicialParametrosCotizacion
         ValorKilogramoAdicional = 2000,
         ValorDeclaradoMaximo = 1500000,
         VolumenMaximo = 1.2m,
+        FactorVolumetrico = 6000,
         TasaIva = 0.19m
     };
 

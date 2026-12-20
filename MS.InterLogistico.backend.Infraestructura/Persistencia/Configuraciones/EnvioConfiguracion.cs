@@ -29,19 +29,11 @@ public sealed class EnvioConfiguracion : IEntityTypeConfiguration<Envio>
         constructor.OwnsOne((Envio envio) => envio.Destinatario, ConfigurarContacto);
         constructor.Navigation((Envio envio) => envio.Remitente).IsRequired();
         constructor.Navigation((Envio envio) => envio.Destinatario).IsRequired();
-        constructor.OwnsOne((Envio envio) => envio.Liquidacion, (OwnedNavigationBuilder<Envio, LiquidacionEnvio> cobro) =>
-        {
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.PesoBase).HasPrecision(18, 3);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.TarifaBase).HasPrecision(18, 2);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.ValorKilogramoAdicional).HasPrecision(18, 2);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.ValorBruto).HasPrecision(18, 2);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.PorcentajeRecargo).HasPrecision(9, 6);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.CargoValorDeclarado).HasPrecision(18, 2);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.Subtotal).HasPrecision(18, 2);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.PorcentajeIva).HasPrecision(9, 6);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.Iva).HasPrecision(18, 2);
-            cobro.Property((LiquidacionEnvio liquidacion) => liquidacion.Total).HasPrecision(18, 2);
-        });
+        constructor.HasOne((Envio envio) => envio.Liquidacion).WithOne()
+            .HasForeignKey<CostoEnvio>((CostoEnvio costo) => new { costo.Identificador, costo.NumeroGuia })
+            .HasPrincipalKey<Envio>((Envio envio) => new { envio.Identificador, envio.NumeroGuia })
+            .OnDelete(DeleteBehavior.Restrict);
+        constructor.Navigation((Envio envio) => envio.Liquidacion).AutoInclude();
     }
 
     private static void ConfigurarContacto(OwnedNavigationBuilder<Envio, ContactoEnvio> constructor)

@@ -223,7 +223,7 @@ Por solicitud expresa se adelanta parte de HU-04 dentro del refinamiento de HU-0
 
 El contador SQL y la inserción del envío se actualizan en una misma transacción. El bloqueo de la fila serializa registros simultáneos; un error revierte ambos cambios y no consume la guía. `Envios.NumeroGuia` es un campo `bigint NOT NULL` con el índice único `IX_Envios_NumeroGuia` activo y sin filtro: SQL Server rechaza números repetidos o nulos incluso fuera de la API. El GUID sigue siendo la clave primaria técnica; la guía es el identificador único de negocio. El cliente no puede asignar el consecutivo ni los importes. Se conservan tarifa base, peso base, precio del kilo adicional, recargo aplicado, subtotal, IVA y total; cambios posteriores del tarifario no recalculan los cobros ya guardados.
 
-La definición inicial de `RegistrarEnviosYCiudades` ya contiene la guía, su índice, el contador inicial en 1000000 y las columnas del cobro. `CompatibilizarGuiasYCobros` permite actualizar bases que habían aplicado la versión anterior: mantiene los GUID y contactos, numera envíos anteriores según fecha e identificador y continúa desde el máximo existente. Los importes históricos permanecen nulos porque no se guardaron originalmente; no se inventan precios anteriores. Reaplicar su SQL no reinicia el contador.
+La definición inicial de `RegistrarEnviosYCiudades` ya contiene la guía, su índice, el contador inicial en 1000000 y las columnas del cobro. `CompatibilizarGuiasYCobros` permite actualizar bases que habían aplicado la versión anterior: mantiene los GUID y contactos, numera envíos anteriores según fecha e identificador y continúa desde el máximo existente. Los registros históricos que no tenían cobro conservan su ausencia de liquidación; no se inventan precios anteriores. Esta migración pertenece al esquema previo a SepararCostosEnvios y su SQL aislado no debe ejecutarse sobre el esquema final. Usar el migrador de EF o el script completo idempotente.
 
 **Actualización local:** detener la API anterior y volver a iniciarla desde el código actualizado; la configuración de desarrollo aplica las migraciones al arrancar. También puede ejecutarse `dotnet ef database update` con la API detenida. Backend y frontend deben actualizarse juntos porque el contrato 201 incorpora guía y cobro. No ejecutar el backend anterior contra el esquema nuevo.
 
@@ -234,3 +234,49 @@ La definición inicial de `RegistrarEnviosYCiudades` ya contiene la guía, su í
 Flujo adicional de confirmación de venta, factura al remitente, reportes e impresión. La guía consecutiva y el desglose al registrar ya están implementados. Angular ya incluye las features de cotizador público y login JWT.
 
 Referencias de implementación: [JWT Bearer en ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0), [PasswordHasher de Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration), [seeding de EF Core](https://learn.microsoft.com/en-us/ef/core/modeling/data-seeding).
+
+
+## HU-03 · Liquidación parametrizada y cambios SQL
+
+El puerto IRepositorioParametrosCotizacion entrega tarifas, peso base, precio por kilo adicional, rangos, porcentajes, IVA y límites desde SQL Server. Su adaptador consulta sin tracking ni caché por solicitud. ConsultarParametrosCotizacion, CotizarPaquete y RegistrarEnvio reutilizan los parámetros vigentes y la misma liquidación de Aplicacion; el servidor no admite importes calculados ni guías del cliente. Dominio mantiene los contratos y modelos puros conforme a la arquitectura solicitada.
+
+La prueba LiquidacionParametrosSqlServerPruebas modifica directamente los parámetros y un rango mediante SQL, sin reconstruir el contexto ni los casos de uso. Comprueba nuevos importes y límites al cotizar/registrar, conservación al crear otro contexto y volver a ejecutar la carga inicial, y rechazo de configuración inválida antes de insertar. Se ejecuta exclusivamente en una base temporal con prefijo PruebaTecnica_Pruebas_. El esquema de tarifas quedó adelantado en HU-02. El refinamiento de sugerencias de paquete incorpora la migración adicional AgregarFactorVolumetrico.
+
+Los importes se calculan con decimal y redondeo AwayFromZero a dos decimales. Las pruebas de medios centavos cubren tarifa por peso, recargo e IVA y comparten escenarios esperados con Angular: por ejemplo, el 1,5% de 1001 es 15,02, y no 15,01. Los cambios del tarifario no alteran liquidaciones ya guardadas.
+
+Git mantiene los archivos de texto con finales LF mediante .gitattributes, coherentes con .editorconfig; los cambios de rama en Windows conservan el formato exigido.
+
+
+La validación de cierre de HU-03 incluye coeficientes SQL de seis decimales: una tasa de recargo 0.012345 y un IVA 0.1955 se devuelven sin recortar su precisión y liquidan 555,53 COP de recargo, 8.906,11 COP de IVA y 54.461,64 COP de total sobre una tarifa de 45.000 COP. La prueba también registra un envío y verifica en SQL las tasas e importes guardados. La interfaz muestra las tasas como 1,2345% y 19,55%; su refresco cada cinco segundos fue aceptado expresamente por el usuario.
+
+## Sugerencias de peso y medidas
+
+`ParametrosCotizacion.FactorVolumetrico` es un divisor positivo en cm³/kg (`decimal(18,3)`), expuesto como `factorVolumetrico` en GET `/api/cotizaciones/parametros`. La migración `AgregarFactorVolumetrico` incorpora la columna con valor inicial **6000**, también usado por la carga inicial para una instalación nueva. Referencia para este divisor: [tarifario oficial de Inter Rapidísimo](https://inter-portalweb-public-docs.s3.us-east-1.amazonaws.com/documents/Tarifario.pdf). La migración conserva envíos, guías, importes y parámetros existentes; la carga inicial no sobrescribe factores modificados.
+
+El formulario Angular usa el parámetro vigente para sugerir datos faltantes: `peso aproximado (kg) = largo (m) × ancho (m) × alto (m) × 1 000 000 / factor`; si solo hay peso y las tres medidas están vacías, cada lado sugerido es la raíz cúbica de `peso × factor / 1 000 000`. Se redondean a tres decimales y son editables. Es una equivalencia volumétrica para ayudar al ingreso; no determina el peso físico real. Las reglas de liquidación de la prueba siguen aplicándose al paquete enviado y el backend valida nuevamente todos los campos.
+
+Para ajustar el divisor, modificar el registro vigente de `ParametrosCotizacion` (Identificador = 1), por ejemplo: `UPDATE ParametrosCotizacion SET FactorVolumetrico = 5000 WHERE Identificador = 1;`. La API lo consulta por solicitud y el monitor de Angular lo recoge cada cinco segundos; los campos ya diligenciados no se recalculan. Un factor no positivo devuelve el error controlado de configuración no disponible.
+
+Al actualizar desde la versión anterior, detener e iniciar el backend desde el código actualizado para que aplique la migración y exponga el parámetro. Alternativamente, con la API detenida ejecutar `dotnet ef database update --project MS.InterLogistico.backend.Infraestructura --startup-project MS.InterLogistico.backend.Presentacion -- --environment Development`. No es necesario reiniciar ni borrar la base de datos. Las pruebas SQL temporales verifican la actualización del esquema, preservación de datos y factores modificados, consulta de cambios sin recrear casos de uso y reversión de migraciones.
+
+## Separación de envíos y costos
+
+La migración `SepararCostosEnvios` traslada la liquidación desde las columnas `Liquidacion_*` de `Envios` hacia **CostosEnvios**. En el esquema final, `Envios` conserva personas, paquete, operador, fecha e identificación; `CostosEnvios` conserva los valores confirmados al registrar:
+
+| Campo | Uso |
+| --- | --- |
+| `Identificador` | GUID del envío y clave primaria compartida; una fila de costo por envío. |
+| `NumeroGuia` | Consecutivo del mismo envío, obligatorio y único. |
+| `PesoBase`, `TarifaBase`, `ValorKilogramoAdicional` | Condiciones de tarifa aplicadas. |
+| `ValorBruto`, `PorcentajeRecargo`, `CargoValorDeclarado` | Tarifa por peso y recargo aplicado. |
+| `Subtotal`, `PorcentajeIva`, `Iva`, `Total` | Desglose final del cobro confirmado. |
+
+La clave foránea compuesta `(Identificador, NumeroGuia)` exige que ambos valores pertenezcan al mismo registro de `Envios`. La guía mantiene además su índice único en ambas tablas. No se puede guardar un costo huérfano ni eliminar un envío que tenga costo asociado. La entidad pura `CostoEnvio` vive en Dominio/Entidades; sus mapeos están en Infraestructura. La navegación `Envio.Liquidacion` permite consultar el agregado y se carga junto con el envío.
+
+El repositorio asigna la misma guía a envío y costo y guarda ambos, junto con el incremento del contador, en una sola transacción. Un fallo en cualquiera de las inserciones revierte el conjunto. La respuesta de POST `/api/envios` conserva el contrato utilizado por Angular: `numeroGuia`, `cobro` y las condiciones del cobro. El cotizador sigue siendo público y no inserta en ninguna de las dos tablas.
+
+La actualización copia **todos los importes y tasas existentes**, sin recalcularlos, antes de retirar las columnas anteriores. Los envíos antiguos sin liquidación no reciben una fila de costos ficticia. Si se encuentra una liquidación parcialmente nula, la migración se detiene antes de modificar datos para que se revise; no completa ni descarta importes. Su reversión restaura las columnas y el cobro en `Envios`. El script idempotente incluye la nueva migración y puede reaplicarse sin duplicar costos ni reiniciar guías.
+
+**Para actualizar:** detener la API anterior y reiniciarla desde el código actualizado; en desarrollo se aplican las migraciones al arrancar. También puede ejecutarse `dotnet ef database update --project MS.InterLogistico.backend.Infraestructura --startup-project MS.InterLogistico.backend.Presentacion -- --environment Development` con la API detenida. No ejecutar la API anterior contra el esquema separado. No se necesita recrear la base de datos.
+
+`CostosEnviosSqlServerPruebas` verifica actualización y reversión con cobros reales, tasas de seis decimales, SQL idempotente, integridad por identificador/guía y reversión del contador y del envío ante fallo del costo. `GuiasSqlServerPruebas` verifica además los costos de registros concurrentes y los históricos sin liquidación. Todas las pruebas SQL destructivas usan únicamente bases temporales `PruebaTecnica_Pruebas_*`.

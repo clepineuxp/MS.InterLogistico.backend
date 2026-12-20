@@ -26,7 +26,7 @@ public sealed class MigracionesPruebas
         using ContextoBaseDatos contexto = new(new DbContextOptionsBuilder<ContextoBaseDatos>()
             .UseSqlServer("Server=localhost;Database=PruebaTecnica;Integrated Security=true").Options);
         IMigrationsAssembly ensamblado = contexto.GetService<IMigrationsAssembly>();
-        Assert.Equal(4, ensamblado.Migrations.Count);
+        Assert.Equal(6, ensamblado.Migrations.Count);
         Assert.Equal(9, ensamblado.ModelSnapshot!.Model.GetEntityTypes().Count());
         AgregarParametrosCotizacion cotizacion = new();
         Assert.IsType<SqlOperation>(cotizacion.UpOperations[0]);

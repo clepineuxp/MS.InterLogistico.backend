@@ -51,6 +51,10 @@ public sealed class GuiasSqlServerPruebas
             contexto.ChangeTracker.Clear();
             Envio[] guardados = await contexto.Envios.OrderBy((Envio envio) => envio.NumeroGuia).ToArrayAsync();
             Assert.Equal(13, guardados.Length);
+            CostoEnvio[] costos = await contexto.CostosEnvios.OrderBy((CostoEnvio costo) => costo.NumeroGuia).ToArrayAsync();
+            Assert.Equal(13, costos.Length);
+            Assert.Equal(guardados.Select((Envio envio) => envio.Identificador), costos.Select((CostoEnvio costo) => costo.Identificador));
+            Assert.Equal(guardados.Select((Envio envio) => envio.NumeroGuia), costos.Select((CostoEnvio costo) => costo.NumeroGuia));
             Assert.All(guardados.Take(12), (Envio envio) => Assert.Equal(54085.50m, envio.Liquidacion!.Total));
             Assert.Equal(60000, guardados[^1].Liquidacion!.TarifaBase);
             // La unicidad y obligatoriedad se exigen incluso al escribir SQL fuera de la API.
@@ -77,10 +81,12 @@ public sealed class GuiasSqlServerPruebas
         await using ContextoBaseDatos contexto = new(opciones);
         try
         {
-            await contexto.GetService<IMigrator>().MigrateAsync("20261220040334_RegistrarEnviosYCiudades");
+            await contexto.Database.MigrateAsync();
             Guid operador = await Preparar(contexto);
             EnvioRegistradoDto primero = await CrearCaso(contexto).EjecutarAsync(DatosEnviosPruebas.Solicitud(), operador, CancellationToken.None);
             EnvioRegistradoDto segundo = await CrearCaso(contexto).EjecutarAsync(DatosEnviosPruebas.Solicitud(), operador, CancellationToken.None);
+            contexto.ChangeTracker.Clear();
+            await contexto.GetService<IMigrator>().MigrateAsync("20261220040334_RegistrarEnviosYCiudades");
             // Reproducir el esquema anterior exclusivamente en esta base temporal.
             await contexto.Database.ExecuteSqlRawAsync("""
                 DROP INDEX [IX_Envios_NumeroGuia] ON [Envios];
@@ -91,21 +97,24 @@ public sealed class GuiasSqlServerPruebas
                 DROP TABLE [ConsecutivosEnvio];
                 """);
             contexto.ChangeTracker.Clear();
-            await contexto.Database.MigrateAsync();
-            Envio[] previos = await contexto.Envios.OrderBy((Envio envio) => envio.FechaRegistroUtc).ToArrayAsync();
-            Assert.Equal(new[] { primero.Identificador, segundo.Identificador }, previos.Select((Envio envio) => envio.Identificador));
-            Assert.Equal(new long[] { 1000001, 1000002 }, previos.Select((Envio envio) => envio.NumeroGuia));
-            Assert.All(previos, (Envio envio) => Assert.Null(envio.Liquidacion));
-            Assert.All(previos, (Envio envio) => Assert.Equal("María", envio.Remitente.PrimerNombre));
-            EnvioRegistradoDto tercero = await CrearCaso(contexto).EjecutarAsync(DatosEnviosPruebas.Solicitud(), operador, CancellationToken.None);
-            Assert.Equal(1000003, tercero.NumeroGuia);
-            Assert.Equal(54085.50m, tercero.Cobro.Total);
+            await contexto.GetService<IMigrator>().MigrateAsync("20261220052126_CompatibilizarGuiasYCobros");
             CompatibilizarGuiasYCobros compatibilidad = new();
             foreach (SqlOperation operacion in compatibilidad.UpOperations.OfType<SqlOperation>())
             {
                 await contexto.Database.ExecuteSqlRawAsync(operacion.Sql);
                 await contexto.Database.ExecuteSqlRawAsync(operacion.Sql);
             }
+            await contexto.Database.MigrateAsync();
+            Assert.Equal(6000, (await contexto.ParametrosCotizacion.SingleAsync()).FactorVolumetrico);
+            Envio[] previos = await contexto.Envios.OrderBy((Envio envio) => envio.FechaRegistroUtc).ToArrayAsync();
+            Assert.Equal(new[] { primero.Identificador, segundo.Identificador }, previos.Select((Envio envio) => envio.Identificador));
+            Assert.Equal(new long[] { 1000001, 1000002 }, previos.Select((Envio envio) => envio.NumeroGuia));
+            Assert.All(previos, (Envio envio) => Assert.Null(envio.Liquidacion));
+            Assert.Empty(await contexto.CostosEnvios.ToArrayAsync());
+            Assert.All(previos, (Envio envio) => Assert.Equal("María", envio.Remitente.PrimerNombre));
+            EnvioRegistradoDto tercero = await CrearCaso(contexto).EjecutarAsync(DatosEnviosPruebas.Solicitud(), operador, CancellationToken.None);
+            Assert.Equal(1000003, tercero.NumeroGuia);
+            Assert.Equal(54085.50m, tercero.Cobro.Total);
             contexto.ChangeTracker.Clear();
             Assert.Equal(1000003, (await contexto.ConsecutivosEnvio.SingleAsync()).UltimoNumero);
             Assert.Equal(3, await contexto.Envios.CountAsync());

@@ -17,6 +17,7 @@ public sealed class ParametrosCotizacionConfiguracion : IEntityTypeConfiguration
         constructor.Property((ParametrosCotizacion parametros) => parametros.ValorDeclaradoMaximo).HasPrecision(18, 2);
         constructor.Property((ParametrosCotizacion parametros) => parametros.VolumenMaximo).HasPrecision(18, 6);
         constructor.Property((ParametrosCotizacion parametros) => parametros.TasaIva).HasPrecision(7, 6);
+        constructor.Property((ParametrosCotizacion parametros) => parametros.FactorVolumetrico).HasPrecision(18, 3);
         constructor.HasMany((ParametrosCotizacion parametros) => parametros.Rangos).WithOne()
             .HasForeignKey((RangoValorDeclarado rango) => rango.ParametrosCotizacionIdentificador);
     }

@@ -9,6 +9,7 @@ public sealed class ContextoBaseDatos(DbContextOptions<ContextoBaseDatos> opcion
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Ciudad> Ciudades => Set<Ciudad>();
     public DbSet<Envio> Envios => Set<Envio>();
+    public DbSet<CostoEnvio> CostosEnvios => Set<CostoEnvio>();
     public DbSet<ConsecutivoEnvio> ConsecutivosEnvio => Set<ConsecutivoEnvio>();
     public DbSet<ParametrosCotizacion> ParametrosCotizacion => Set<ParametrosCotizacion>();
     public DbSet<RangoValorDeclarado> RangosValorDeclarado => Set<RangoValorDeclarado>();
@@ -18,6 +19,7 @@ public sealed class ContextoBaseDatos(DbContextOptions<ContextoBaseDatos> opcion
         constructor.ApplyConfiguration(new UsuarioConfiguracion());
         constructor.ApplyConfiguration(new CiudadConfiguracion());
         constructor.ApplyConfiguration(new EnvioConfiguracion());
+        constructor.ApplyConfiguration(new CostoEnvioConfiguracion());
         constructor.ApplyConfiguration(new ConsecutivoEnvioConfiguracion());
         constructor.ApplyConfiguration(new ParametrosCotizacionConfiguracion());
         constructor.ApplyConfiguration(new RangoValorDeclaradoConfiguracion());

@@ -24,7 +24,9 @@ public sealed class ParametrosCotizacionPruebas
         await Ejecutar(carga, contexto, asincrono);
         ParametrosCotizacion parametros = await contexto.ParametrosCotizacion.SingleAsync();
         Assert.Equal(45000, parametros.TarifaBase);
+        Assert.Equal(6000, parametros.FactorVolumetrico);
         Assert.Equal(5, await contexto.RangosValorDeclarado.CountAsync());
+        parametros.FactorVolumetrico = 5000;
         parametros.TarifaBase = 51000;
         RangoValorDeclarado rango = await contexto.RangosValorDeclarado.FirstAsync();
         rango.Porcentaje = 0.02m;
@@ -34,6 +36,7 @@ public sealed class ParametrosCotizacionPruebas
         ParametrosCotizacion? conservados = await repositorio.ObtenerAsync(CancellationToken.None);
         Assert.NotNull(conservados);
         Assert.Equal(51000, conservados.TarifaBase);
+        Assert.Equal(5000, conservados.FactorVolumetrico);
         Assert.Equal(0.02m, conservados.Rangos.Single((RangoValorDeclarado elemento) => elemento.Identificador == rango.Identificador).Porcentaje);
         Assert.Equal(5, conservados.Rangos.Count);
         contexto.RangosValorDeclarado.Remove(await contexto.RangosValorDeclarado.SingleAsync((RangoValorDeclarado elemento) => elemento.Identificador == 5));

@@ -1,7 +1,9 @@
-namespace MS.InterLogistico.backend.Dominio.Common;
+namespace MS.InterLogistico.backend.Dominio.Entidades;
 
-public sealed class LiquidacionEnvio
+public sealed class CostoEnvio
 {
+    public Guid Identificador { get; set; }
+    public long NumeroGuia { get; set; }
     public decimal PesoBase { get; set; }
     public decimal TarifaBase { get; set; }
     public decimal ValorKilogramoAdicional { get; set; }

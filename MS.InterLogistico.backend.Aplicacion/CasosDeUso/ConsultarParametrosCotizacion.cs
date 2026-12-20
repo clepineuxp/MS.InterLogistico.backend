@@ -14,6 +14,6 @@ public sealed class ConsultarParametrosCotizacion(IRepositorioParametrosCotizaci
         return new ParametrosCotizacionDto(parametros.TarifaBase, parametros.PesoBase,
             parametros.ValorKilogramoAdicional, parametros.ValorDeclaradoMaximo, parametros.VolumenMaximo,
             parametros.TasaIva, parametros.Rangos.OrderBy((RangoValorDeclarado rango) => rango.DesdeExclusivo)
-                .Select((RangoValorDeclarado rango) => new RangoValorDeclaradoDto(rango.DesdeExclusivo, rango.HastaIncluido, rango.Porcentaje)).ToArray());
+                .Select((RangoValorDeclarado rango) => new RangoValorDeclaradoDto(rango.DesdeExclusivo, rango.HastaIncluido, rango.Porcentaje)).ToArray(), parametros.FactorVolumetrico);
     }
 }

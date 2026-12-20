@@ -18,6 +18,7 @@ public sealed class CotizacionesPruebas
         Assert.True(parametros.Headers.CacheControl?.NoStore);
         ParametrosCotizacionDto? configuracion = await parametros.Content.ReadFromJsonAsync<ParametrosCotizacionDto>();
         Assert.Equal(45000, configuracion?.TarifaBase);
+        Assert.Equal(6000, configuracion?.FactorVolumetrico);
         using HttpResponseMessage respuesta = await cliente.PostAsJsonAsync("/api/cotizaciones", new SolicitudCotizacionDto(4, 0.4m, 0.3m, 0.2m, 80000));
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         Assert.Equal(54085.50m, (await respuesta.Content.ReadFromJsonAsync<ResultadoCotizacionDto>())?.Total);

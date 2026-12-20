@@ -6,7 +6,7 @@ public sealed class Envio
 {
     public Guid Identificador { get; set; }
     public long NumeroGuia { get; set; }
-    public LiquidacionEnvio? Liquidacion { get; set; }
+    public CostoEnvio? Liquidacion { get; set; }
     public Guid OperadorIdentificador { get; set; }
     public DateTimeOffset FechaRegistroUtc { get; set; }
     public ContactoEnvio Remitente { get; set; } = new();

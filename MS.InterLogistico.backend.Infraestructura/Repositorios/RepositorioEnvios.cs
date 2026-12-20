@@ -21,6 +21,11 @@ public sealed class RepositorioEnvios(ContextoBaseDatos contexto) : IRepositorio
             throw new InvalidOperationException("El consecutivo de envios no esta inicializado.");
         }
         envio.NumeroGuia = numero.Value;
+        if (envio.Liquidacion is not null)
+        {
+            envio.Liquidacion.Identificador = envio.Identificador;
+            envio.Liquidacion.NumeroGuia = numero.Value;
+        }
         contexto.Envios.Add(envio);
         await contexto.SaveChangesAsync(cancelacion);
         await transaccion.CommitAsync(cancelacion);

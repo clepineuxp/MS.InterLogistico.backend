@@ -12,7 +12,7 @@ public static class ParametrosCotizacionAyudante
         ParametrosCotizacion? parametros = await repositorio.ObtenerAsync(cancelacion);
         if (parametros is null || parametros.TarifaBase <= 0 || parametros.PesoBase <= 0
             || parametros.ValorKilogramoAdicional < 0 || parametros.ValorDeclaradoMaximo <= 0
-            || parametros.VolumenMaximo <= 0 || parametros.TasaIva < 0 || parametros.TasaIva > 1
+            || parametros.VolumenMaximo <= 0 || parametros.FactorVolumetrico <= 0 || parametros.TasaIva < 0 || parametros.TasaIva > 1
             || parametros.Rangos.Count == 0)
         {
             throw new ParametrosCotizacionNoDisponiblesExcepcion();
