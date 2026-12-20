@@ -14,6 +14,10 @@ public static class AplicacionModulo
         servicios.TryAddSingleton(TimeProvider.System);
         servicios.AddScoped<IConsultarEstadoSistema, ConsultarEstadoSistema>();
         servicios.AddScoped<IAutenticarUsuario, AutenticarUsuario>();
+        servicios.AddScoped<IRegistrarEnvio, RegistrarEnvio>();
+        servicios.AddScoped<IConsultarCiudades, ConsultarCiudades>();
+        servicios.AddScoped<ICotizarPaquete, CotizarPaquete>();
+        servicios.AddScoped<IConsultarParametrosCotizacion, ConsultarParametrosCotizacion>();
         servicios.AddSingleton<INormalizadorNombreUsuario, NormalizadorNombreUsuario>();
         return servicios;
     }

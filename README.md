@@ -183,18 +183,54 @@ dotnet format MS.InterLogistico.backend.slnx --verify-no-changes --no-restore
 
 Las pruebas incluyen casos de uso, hashing con sal y compatibilidad de Identity, contenido del JWT, validación de configuración, carga inicial síncrona y asíncrona, repositorios con SQLite en memoria, metadatos de migraciones, contrato HTTP de login y sesión, autorización global, 400/401/403/429/500, Swagger, CORS y dependencias entre capas. Los controladores de prueba se registran exclusivamente en el servidor de pruebas.
 
+La validación de arranque JWT se prueba con un `IHost` cuyo inicio y cierre controla la prueba, utilizando `SeguridadConfiguracion.Configurar` y `ValidateOnStart` reales. La configuración de ese host proviene solo de datos en memoria, sin leer secretos ni variables del equipo. Se exige `OptionsValidationException` para claves ausentes, vacías, con espacios, malformadas o demasiado cortas; además se comprueba que el host no se marque como iniciado ni se invoque la inicialización de base de datos. El control positivo arranca y detiene el host con una clave válida, usando un doble del puerto de inicialización. Los contratos HTTP siguen cubiertos mediante `WebApplicationFactory`.
+
 El script exige cobertura total de líneas y ramas >= 91% e incluye las cuatro capas, migraciones y punto de entrada, sin excluir lógica. El reporte queda en `Tests/TestResults/coverage.cobertura.xml`.
 
-Para incluir la prueba real en la instancia SQL Server de desarrollo:
+Para incluir las pruebas reales en la instancia SQL Server de desarrollo:
 
 ```powershell
 .\Tests\cobertura.ps1 -ConexionSqlServer 'Server=.\SQLEXPRESS;Database=master;Integrated Security=true;Encrypt=true;TrustServerCertificate=true'
 ```
 
-Esta prueba crea una base temporal con prefijo `PruebaTecnica_Pruebas_`, comprueba migración, login con persistencia real, reinicios concurrentes, conservación de cambios, reversión y reaplicación del esquema, y elimina únicamente esa base al finalizar. Requiere permisos para crear y eliminar bases de prueba. El script restaura la variable de entorno de pruebas al terminar. Sin conexión explícita, esa única prueba se omite y las demás se ejecutan sin SQL Server.
+Estas pruebas crean bases temporales con prefijo `PruebaTecnica_Pruebas_`, comprueban migración, login con persistencia real, reinicios concurrentes, conservación de cambios, reversión y reaplicación del esquema, y eliminan únicamente esas bases al finalizar. También verifican guías concurrentes sin duplicados, rollback del contador, conservación del cobro y compatibilidad con el esquema anterior. Requiere permisos para crear y eliminar bases de prueba. El script restaura la variable de entorno de pruebas al terminar. Sin conexión explícita, las pruebas SQL Server se omiten. Para verificar la cobertura exigida de migraciones se debe proporcionar la conexión de pruebas; no se excluyen estas migraciones del reporte.
+
+## Cotizador rápido público
+
+`GET /api/cotizaciones/parametros` devuelve la tarifa base, peso base, valor por kilogramo adicional, límites, IVA y rangos de recargo almacenados en SQL Server. `POST /api/cotizaciones` recibe `peso` (kg), `largo`, `ancho` y `alto` (m), y `valorDeclarado` (COP), y devuelve el desglose calculado con los valores actuales de la base.
+
+Ambos endpoints son públicos para permitir cotizar desde la portada sin login. No registran ventas, remesas o facturas. El resto de operaciones conserva la política de autenticación. Las respuestas llevan `Cache-Control: no-store`.
+
+La migración `AgregarParametrosCotizacion` crea `ParametrosCotizacion` y `RangosValorDeclarado`. La carga coordinada por `CargaInicialSistema` inserta únicamente parámetros y rangos ausentes; no restablece tarifas o porcentajes modificados. Los parámetros se cargan también cuando el usuario de prueba está deshabilitado. Una reversión completa de migraciones omite el seeding porque ya no existe esquema aplicado.
+
+Las tarifas iniciales corresponden al enunciado: base de 45.000 COP hasta 5 kg, 2.000 COP por kg adicional, cinco rangos de recargo de 1%, 1,5%, 2,5%, 3% y 4%, máximo declarado de 1.500.000 COP, volumen máximo de 1,2 m³ e IVA del 19%. Estos valores viven en la base después de la inserción inicial. Los kilos fraccionarios adicionales se cobran proporcionalmente; los importes se redondean a dos decimales con `AwayFromZero`.
+
+Las restricciones del paquete devuelven 422; entradas inválidas, 400; parámetros ausentes o inconsistentes, 503. Se verifican los tres ejemplos de liquidación del PDF y todos los límites de los rangos. Las validaciones decimales usan cultura invariante, independientemente del idioma de Windows.
+
+## HU-02 · Registro y admisión de envíos
+
+- GET /api/ciudades consulta el catálogo de capitales. Requiere Bearer JWT y no almacena la respuesta en caché.
+- POST /api/envios recibe remitente, destinatario y paquete. Requiere Bearer JWT; responde 201 con identificador, fecha UTC, volumen, numeroGuia, cobro y las tarifas aplicadas (pesoBase, tarifaBase, valorKilogramoAdicional y kilosAdicionales). El operador se obtiene exclusivamente del claim sub.
+- Los datos malformados producen ValidationProblemDetails 400; documentos incompatibles con su tipo, ciudades inexistentes o restricciones de admisión producen ProblemDetails 422. No se inserta ningún envío rechazado.
+
+Cada persona contiene tipoDocumento (CC, CE, NIT o Pasaporte), numeroDocumento, primerNombre, segundoNombre opcional, primerApellido, segundoApellido opcional, codigoCiudad, direccion y telefono. CC/CE/NIT se validan como dígitos; Pasaporte, alfanumérico ASCII. No se añaden mínimos no especificados; los máximos son 30 caracteres por documento, 60 por nombre/apellido, 200 para dirección y 20 para teléfono. Los nombres admiten letras Unicode, tildes y ñ. La dirección admite caracteres habituales como # y guion; teléfono no admite espacios ni signos. El paquete usa peso, largo, ancho, alto y valorDeclarado; medidas y peso positivos con hasta tres decimales, y valor declarado entero positivo. El servidor consulta los límites actuales en SQL Server para cada registro.
+
+La migración RegistrarEnviosYCiudades agrega Ciudades, Envios y ConsecutivosEnvio, con remitente y destinatario como contactos owned, claves foráneas de ciudades/operador y restricciones positivas del paquete. No altera ni borra los usuarios y parámetros existentes. La carga inicial agrega las 32 ciudades capitales distintas por código DIVIPOLA y conserva cualquier ciudad modificada; Bogotá D.C. también cubre la capital de Cundinamarca. Fuente de códigos: [catálogo DIVIPOLA del DANE](https://www.datos.gov.co/Mapas-Nacionales/DIVIPOLA-C-digos-municipios/gdxc-w37w).
+
+Las reglas residen en Aplicacion, los contratos y modelos puros en Dominio y los repositorios, mapeos y carga inicial en Infraestructura. La validación de contratos reutiliza los atributos de los parámetros de los records, igual que MVC, para mantener la misma protección al invocar el caso de uso desde otro adaptador.
+
+Por solicitud expresa se adelanta parte de HU-04 dentro del refinamiento de HU-02: al registrar se asigna una guía/remesa consecutiva desde **1000001**, y se guarda el desglose confirmado por Aplicacion. El GUID sigue siendo el identificador técnico; `numeroGuia` es el consecutivo visible. El cotizador público no crea envíos ni consume números.
+
+El contador SQL y la inserción del envío se actualizan en una misma transacción. El bloqueo de la fila serializa registros simultáneos; un error revierte ambos cambios y no consume la guía. `Envios.NumeroGuia` es un campo `bigint NOT NULL` con el índice único `IX_Envios_NumeroGuia` activo y sin filtro: SQL Server rechaza números repetidos o nulos incluso fuera de la API. El GUID sigue siendo la clave primaria técnica; la guía es el identificador único de negocio. El cliente no puede asignar el consecutivo ni los importes. Se conservan tarifa base, peso base, precio del kilo adicional, recargo aplicado, subtotal, IVA y total; cambios posteriores del tarifario no recalculan los cobros ya guardados.
+
+La definición inicial de `RegistrarEnviosYCiudades` ya contiene la guía, su índice, el contador inicial en 1000000 y las columnas del cobro. `CompatibilizarGuiasYCobros` permite actualizar bases que habían aplicado la versión anterior: mantiene los GUID y contactos, numera envíos anteriores según fecha e identificador y continúa desde el máximo existente. Los importes históricos permanecen nulos porque no se guardaron originalmente; no se inventan precios anteriores. Reaplicar su SQL no reinicia el contador.
+
+**Actualización local:** detener la API anterior y volver a iniciarla desde el código actualizado; la configuración de desarrollo aplica las migraciones al arrancar. También puede ejecutarse `dotnet ef database update` con la API detenida. Backend y frontend deben actualizarse juntos porque el contrato 201 incorpora guía y cobro. No ejecutar el backend anterior contra el esquema nuevo.
+
+**Alcance del cierre de HU-02:** registro de envíos con cotizador y liquidación compartida adelantados de HU-03, y consecutivo SQL y desglose confirmado adelantados de HU-04 por solicitud expresa. Este alcance no completa toda HU-04: factura, impresión y el flujo adicional de confirmación de venta siguen pendientes.
 
 ## Funcionalidades pendientes
 
-Cotización pública, catálogo de ciudades, registro y liquidación definitiva de envíos, remesa desde 1000001, factura al remitente, reportes e impresión. La portada del frontend es pública; el login y la sesión implementan la HU-01.
+Flujo adicional de confirmación de venta, factura al remitente, reportes e impresión. La guía consecutiva y el desglose al registrar ya están implementados. Angular ya incluye las features de cotizador público y login JWT.
 
 Referencias de implementación: [JWT Bearer en ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0), [PasswordHasher de Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration), [seeding de EF Core](https://learn.microsoft.com/en-us/ef/core/modeling/data-seeding).

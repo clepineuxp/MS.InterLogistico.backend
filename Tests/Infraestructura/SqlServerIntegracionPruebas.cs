@@ -10,6 +10,7 @@ using MS.InterLogistico.backend.Dominio.Dtos;
 using MS.InterLogistico.backend.Dominio.Entidades;
 using MS.InterLogistico.backend.Dominio.Interfaces.CasosDeUso;
 using MS.InterLogistico.backend.Dominio.Interfaces.Puertos;
+using MS.InterLogistico.backend.Aplicacion.Excepciones;
 using MS.InterLogistico.backend.Infraestructura;
 using MS.InterLogistico.backend.Infraestructura.Persistencia;
 using MS.InterLogistico.backend.Infraestructura.Persistencia.CargaInicial;
@@ -59,6 +60,18 @@ public sealed class SqlServerIntegracionPruebas
                 RespuestaAutenticacionDto autenticacion = await alcance.ServiceProvider.GetRequiredService<IAutenticarUsuario>()
                     .EjecutarAsync(new SolicitudAutenticacionDto("OPERADOR.PRUEBA", DatosAutenticacionPruebas.Contrasena), CancellationToken.None);
                 Assert.Equal(identificador, autenticacion.Usuario.Identificador);
+                Assert.Equal(32, await contexto.Ciudades.CountAsync());
+                IRegistrarEnvio registrar = alcance.ServiceProvider.GetRequiredService<IRegistrarEnvio>();
+                EnvioRegistradoDto registro = await registrar.EjecutarAsync(DatosEnviosPruebas.Solicitud(), identificador, CancellationToken.None);
+                Assert.Equal(registro.Identificador, (await contexto.Envios.SingleAsync()).Identificador);
+                Assert.Equal(1000001, registro.NumeroGuia);
+                Assert.Equal(54085.50m, registro.Cobro.Total);
+                SolicitudEnvioDto invalida = DatosEnviosPruebas.Solicitud() with
+                { Paquete = new SolicitudCotizacionDto(4, 1.5m, 1, 0.9m, 80000) };
+                await Assert.ThrowsAsync<EnvioInvalidoExcepcion>(() =>
+                    registrar.EjecutarAsync(invalida, identificador, CancellationToken.None));
+                Ciudad ciudad = await contexto.Ciudades.SingleAsync((Ciudad elemento) => elemento.Codigo == "11001");
+                ciudad.Nombre = "Capital modificada por operador";
                 usuario.HashContrasena = hashModificado;
                 usuario.Activo = false;
                 usuario.NombreUsuario = "usuario.modificado";
@@ -76,6 +89,10 @@ public sealed class SqlServerIntegracionPruebas
                 Assert.Equal(hashModificado, conservado.HashContrasena);
                 Assert.Equal("usuario.modificado", conservado.NombreUsuario);
                 Assert.False(conservado.Activo);
+                Assert.Equal(32, await contexto.Ciudades.CountAsync());
+                Assert.Equal("Capital modificada por operador",
+                    (await contexto.Ciudades.SingleAsync((Ciudad ciudad) => ciudad.Codigo == "11001")).Nombre);
+                Assert.Single(await contexto.Envios.ToArrayAsync());
                 Assert.False(contexto.Database.HasPendingModelChanges());
 
                 OpcionesCargaInicial opciones = alcance.ServiceProvider.GetRequiredService<IOptions<OpcionesCargaInicial>>().Value;

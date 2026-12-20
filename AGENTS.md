@@ -8,6 +8,7 @@ Leer este documento antes de ejecutar cualquier comando o modificar el proyecto.
 - Hacer commits únicamente en ramas `feature/hu-XX-descripcion`, con nombre, contenido y mensaje acordes a la historia de usuario trabajada.
 - No hacer commits directamente en `dev`, `main` u otras ramas de integración. La única excepción autorizada es el commit inicial en `dev` con la estructura del proyecto solicitado en esta sesión; no constituye autorización para futuros commits.
 - Separar cambios de otras historias de usuario y conservarlos sin commit hasta recibir una solicitud expresa.
+- Crear las ramas feature desde dev actualizado. Antes de iniciar una HU, comprobar que dev sea ancestro de la feature; no partir directamente de otra feature pendiente de integrar.
 
 ## Arquitectura y nombres
 
@@ -36,5 +37,9 @@ Leer este documento antes de ejecutar cualquier comando o modificar el proyecto.
 - La carga inicial usa `UseSeeding` y `UseAsyncSeeding` bajo el bloqueo de migración de EF Core. Insertar únicamente si no existe el identificador estable ni el nombre normalizado. No sobrescribir hash, nombre, estado, rol ni fechas existentes; no utilizar HasData para contraseñas.
 - Instancia local: `.\SQLEXPRESS`. Mantener `Encrypt=true`. Por autorización expresa del usuario, `TrustServerCertificate=true` se permite únicamente en la configuración de desarrollo; fuera de ella conservar la validación del certificado. No modificar permisos o certificados del equipo para sortear errores de conexión.
 - Las pruebas reales de SQL Server solo crean y eliminan bases temporales con prefijo `PruebaTecnica_Pruebas_`; no realizar pruebas destructivas sobre `PruebaTecnica` ni otras bases existentes.
-
-- Proximas etapas: cotizacion publica, ciudades, registro de envios, remesas, facturas y reportes.
+- Cotización rápida implementada: GET público de parámetros y POST público para estimar peso, recargo e IVA, sin registrar ventas. Tarifas y rangos se consultan de SQL Server por solicitud; su seeding es solo-inserción por identificador y conserva cambios del operador. Esta excepción pública no modifica la protección de futuras operaciones de registro de envíos y reportes.
+- HU-02 implementada: GET /api/ciudades y POST /api/envios requieren JWT. Registrar remitente, destinatario y paquete antes de la venta, con operador tomado del token; validar contratos, documentos, ciudades y límites vigentes en Aplicacion. Las ciudades se cargan solo si su código DIVIPOLA no existe.
+- Los contactos son modelos puros en Dominio/Common; las configuraciones owned de EF y sus claves foráneas pertenecen a Infraestructura. No introducir reglas de negocio en Dominio.
+- Por solicitud expresa se adelanta parte de HU-04 en HU-02: POST /api/envios asigna numeroGuia consecutivo SQL desde 1000001 y conserva la liquidación confirmada. Contador e inserción comparten transacción; errores no consumen números. Conservar el índice único y el histórico de tarifas e importes.
+- La migración original de Envios debe contener el consecutivo y el cobro. Mantener la migración de compatibilidad para bases que aplicaron la versión previa; no borrar datos ni inventar cobros históricos. Actualizar con la API anterior detenida. Documentar el adelanto de HU-04 en el próximo commit expresamente solicitado.
+- Próximas etapas: flujo adicional de confirmación de venta, factura al remitente, impresión y reportes. El GUID es técnico; numeroGuia es el consecutivo visible. No presentar toda HU-04 como implementada.
