@@ -2,6 +2,8 @@ using MS.InterLogistico.backend.Aplicacion.CasosDeUso;
 using MS.InterLogistico.backend.Dominio.Interfaces.CasosDeUso;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MS.InterLogistico.backend.Aplicacion.Servicios;
+using MS.InterLogistico.backend.Dominio.Interfaces.Servicios;
 
 namespace MS.InterLogistico.backend.Aplicacion;
 
@@ -11,6 +13,8 @@ public static class AplicacionModulo
     {
         servicios.TryAddSingleton(TimeProvider.System);
         servicios.AddScoped<IConsultarEstadoSistema, ConsultarEstadoSistema>();
+        servicios.AddScoped<IAutenticarUsuario, AutenticarUsuario>();
+        servicios.AddSingleton<INormalizadorNombreUsuario, NormalizadorNombreUsuario>();
         return servicios;
     }
 }

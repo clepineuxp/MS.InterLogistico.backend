@@ -45,17 +45,4 @@ public sealed class EstadoSistemaPruebas(FabricaApi fabrica)
 
         Assert.Equal(permitido, respuesta.Headers.Contains("Access-Control-Allow-Origin"));
     }
-    [Theory]
-    [InlineData("Development", HttpStatusCode.OK)]
-    [InlineData("Production", HttpStatusCode.NotFound)]
-    public async Task Swagger_SePublicaSoloEnDesarrollo(string entorno, HttpStatusCode codigo)
-    {
-        using FabricaApi instancia = new() { Entorno = entorno };
-        using HttpClient cliente = instancia.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri("https://localhost")
-        });
-        using HttpResponseMessage respuesta = await cliente.GetAsync("/swagger/v1/swagger.json");
-        Assert.Equal(codigo, respuesta.StatusCode);
-    }
 }

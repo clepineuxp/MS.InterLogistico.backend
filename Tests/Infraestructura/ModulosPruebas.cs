@@ -31,7 +31,7 @@ public sealed class ModulosPruebas
 
         ContextoBaseDatos contexto = primerAlcance.ServiceProvider.GetRequiredService<ContextoBaseDatos>();
         Assert.Equal("Microsoft.EntityFrameworkCore.SqlServer", contexto.Database.ProviderName);
-        Assert.Empty(contexto.Model.GetEntityTypes());
+        Assert.Single(contexto.Model.GetEntityTypes());
         Assert.Same(contexto, primerAlcance.ServiceProvider.GetRequiredService<ContextoBaseDatos>());
         Assert.NotSame(contexto, segundoAlcance.ServiceProvider.GetRequiredService<ContextoBaseDatos>());
     }
