@@ -19,6 +19,7 @@ public static class InfraestructuraModulo
         servicios.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
         servicios.AddScoped<IRepositorioCiudades, RepositorioCiudades>();
         servicios.AddScoped<IRepositorioEnvios, RepositorioEnvios>();
+        servicios.AddScoped<IRepositorioReporteVentas, RepositorioReporteVentas>();
         servicios.AddScoped<CargaInicialCiudades>();
         servicios.AddScoped<IRepositorioParametrosCotizacion, RepositorioParametrosCotizacion>();
         servicios.AddScoped<IInicializadorBaseDatos, InicializadorBaseDatos>();

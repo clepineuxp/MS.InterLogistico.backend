@@ -231,7 +231,7 @@ La definición inicial de `RegistrarEnviosYCiudades` ya contiene la guía, su í
 
 ## Funcionalidades pendientes
 
-Módulo de reporte de ventas y acciones de reimpresión desde su grid (HU-05). El registro, la liquidación, el consecutivo y los documentos imprimibles de HU-04 están implementados.
+HU-01 a HU-05 implementadas. No se incluye administración de usuarios, cambios de estado o seguimiento del transporte, ni facturación electrónica fiscal; no son parte de las historias solicitadas.
 
 Referencias de implementación: [JWT Bearer en ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0), [PasswordHasher de Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration), [seeding de EF Core](https://learn.microsoft.com/en-us/ef/core/modeling/data-seeding).
 
@@ -295,3 +295,16 @@ No se consultan las tarifas actuales para generar estos documentos. Cambiar tari
 Guía inexistente o anterior al inicio del consecutivo: HTTP 404 con ProblemDetails. Datos de ciudad que no permiten formar el documento: HTTP 409 controlado. Sin JWT válido: HTTP 401. Los envíos antiguos sin un costo guardado devuelven su remesa y `factura: null`; no se inventan cobros. Angular permite imprimir su remesa e informa que la factura histórica no está disponible.
 
 Esta HU no requiere cambios de esquema: reutiliza Envios, CostosEnvios y Ciudades. Para probar el endpoint en desarrollo, reiniciar el backend actualizado y utilizar un token de sesión. Las pruebas de API registran únicamente en repositorios de prueba; las de SQL usan bases temporales `PruebaTecnica_Pruebas_*`. Los casos verifican titular remitente, contactos y paquete, protección JWT, 404/409, histórico sin costo y preservación de importes y tasas de seis decimales tras cambios SQL.
+
+
+## HU-05 · Reporte de ventas
+
+GET `/api/reportes/ventas?pagina=1&tamanoPagina=20` requiere JWT y devuelve `Cache-Control: no-store`. Lista todas las ventas mediante páginas ordenadas por guía descendente, con número de guía, ciudades y direcciones de origen/destino, peso, valor declarado y `tieneFactura`. La respuesta incluye `ventas`, `totalRegistros`, `pagina` y `tamanoPagina`. No filtra por operador: el usuario autenticado de la evaluación puede consultar el reporte completo.
+
+`ConsultarReporteVentas` valida la paginación en Aplicacion: página positiva, tamaño de 1 a 100 y desplazamiento dentro de Int32. Las consultas inválidas devuelven HTTP 400 con ProblemDetails; sin JWT válido, HTTP 401. El repositorio proyecta únicamente las columnas necesarias, con orden/paginación en SQL y sin tracking; no consulta tarifas, inserta ventas, cambia costos ni consume guías. Una página posterior al último registro devuelve una lista vacía con el total disponible.
+
+Los históricos sin costo también aparecen y mantienen su guía imprimible; `tieneFactura=false` permite que Angular deshabilite únicamente su factura, sin inventar importes. Si falta una ciudad en el catálogo, el reporte conserva el código guardado en lugar de omitir la venta; la consulta de documentos conserva el error 409 de HU-04.
+
+Reutiliza Envios, CostosEnvios y Ciudades; **no requiere migraciones nuevas**. El endpoint de documentos de HU-04 sigue siendo la fuente de la reimpresión. Para cargar los nuevos controladores, reiniciar el backend desde Visual Studio o mediante los comandos de ejecución habituales.
+
+Las pruebas cubren JWT, valores predeterminados, validación/overflow de paginación, orden, navegación por todas las páginas, columnas completas, históricos sin factura y ausencia de escrituras. La prueba SQL real se ejecuta únicamente en una base temporal PruebaTecnica_Pruebas_* y verifica proyección, integridad del catálogo, ausencia de tracking, costos y consecutivo conservados.

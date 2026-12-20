@@ -57,3 +57,19 @@ public sealed class RepositorioEnviosPruebas : IRepositorioEnvios
         return Task.CompletedTask;
     }
 }
+
+public sealed class RepositorioReporteVentasPruebas(RepositorioEnviosPruebas envios, RepositorioCiudadesPruebas ciudades) : IRepositorioReporteVentas
+{
+    public Task<ReporteVentasDto> ConsultarAsync(int pagina, int tamanoPagina, CancellationToken cancelacion)
+    {
+        cancelacion.ThrowIfCancellationRequested();
+        VentaReporteDto[] ventas = envios.Envios.OrderByDescending((Envio envio) => envio.NumeroGuia)
+            .Skip((pagina - 1) * tamanoPagina).Take(tamanoPagina)
+            .Select((Envio envio) => new VentaReporteDto(envio.NumeroGuia,
+                ciudades.Ciudades.Single((Ciudad ciudad) => ciudad.Codigo == envio.Remitente.CodigoCiudad).Nombre,
+                envio.Remitente.Direccion,
+                ciudades.Ciudades.Single((Ciudad ciudad) => ciudad.Codigo == envio.Destinatario.CodigoCiudad).Nombre,
+                envio.Destinatario.Direccion, envio.Peso, envio.ValorDeclarado, envio.Liquidacion is not null)).ToArray();
+        return Task.FromResult(new ReporteVentasDto(ventas, envios.Envios.Count, pagina, tamanoPagina));
+    }
+}

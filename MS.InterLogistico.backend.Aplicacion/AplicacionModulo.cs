@@ -16,6 +16,7 @@ public static class AplicacionModulo
         servicios.AddScoped<IAutenticarUsuario, AutenticarUsuario>();
         servicios.AddScoped<IRegistrarEnvio, RegistrarEnvio>();
         servicios.AddScoped<IConsultarDocumentosEnvio, ConsultarDocumentosEnvio>();
+        servicios.AddScoped<IConsultarReporteVentas, ConsultarReporteVentas>();
         servicios.AddScoped<IConsultarCiudades, ConsultarCiudades>();
         servicios.AddScoped<ICotizarPaquete, CotizarPaquete>();
         servicios.AddScoped<IConsultarParametrosCotizacion, ConsultarParametrosCotizacion>();

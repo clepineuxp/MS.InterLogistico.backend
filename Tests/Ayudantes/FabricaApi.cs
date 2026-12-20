@@ -39,6 +39,8 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
             servicios.AddSingleton<IRepositorioCiudades>(Ciudades);
             servicios.RemoveAll<IRepositorioEnvios>();
             servicios.AddSingleton<IRepositorioEnvios>(Envios);
+            servicios.RemoveAll<IRepositorioReporteVentas>();
+            servicios.AddSingleton<IRepositorioReporteVentas>(new RepositorioReporteVentasPruebas(Envios, Ciudades));
             servicios.AddControllers().AddApplicationPart(typeof(SeguridadPruebasControlador).Assembly);
         });
     }
