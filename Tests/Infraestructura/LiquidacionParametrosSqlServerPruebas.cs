@@ -112,6 +112,21 @@ public sealed class LiquidacionParametrosSqlServerPruebas
             await contexto.Database.ExecuteSqlRawAsync("UPDATE [ParametrosCotizacion] SET [TasaIva] = 1.1 WHERE [Identificador] = 1");
             await Assert.ThrowsAsync<ParametrosCotizacionNoDisponiblesExcepcion>(() => consultar.EjecutarAsync(CancellationToken.None));
             await Assert.ThrowsAsync<ParametrosCotizacionNoDisponiblesExcepcion>(() => registrar.EjecutarAsync(solicitud, operador.Identificador, CancellationToken.None));
+            contexto.ChangeTracker.Clear();
+            ConsultarDocumentosEnvio documentos = new(new RepositorioEnvios(contexto), new RepositorioCiudades(contexto));
+            DocumentosEnvioDto original = await documentos.EjecutarAsync(registrado.NumeroGuia, CancellationToken.None);
+            Assert.Equal(82541.25m, original.Factura!.Cobro.Total);
+            Assert.Equal(0.1m, original.Factura.Cobro.PorcentajeIva);
+            Assert.Equal(5, original.Factura.KilosAdicionales);
+            DocumentosEnvioDto preciso = await documentos.EjecutarAsync(registroPreciso.NumeroGuia, CancellationToken.None);
+            Assert.Equal(54461.64m, preciso.Factura!.Cobro.Total);
+            Assert.Equal(0.012345m, preciso.Factura.Cobro.PorcentajeRecargo);
+            Assert.Equal(0.1955m, preciso.Factura.Cobro.PorcentajeIva);
+            Assert.Equal(0.024m, preciso.Remesa.Paquete.Volumen);
+            Assert.Empty(contexto.ChangeTracker.Entries());
+            Assert.Null(await new RepositorioEnvios(contexto).ObtenerPorNumeroGuiaAsync(9999999, CancellationToken.None));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new RepositorioEnvios(contexto)
+                .ObtenerPorNumeroGuiaAsync(registroPreciso.NumeroGuia, new CancellationToken(true)));
             Assert.Equal(2, await contexto.Envios.CountAsync());
             Assert.Equal(1000002, (await contexto.ConsecutivosEnvio.SingleAsync()).UltimoNumero);
         }

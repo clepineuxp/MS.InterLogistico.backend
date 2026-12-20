@@ -10,8 +10,19 @@ namespace MS.InterLogistico.backend.Presentacion.Controladores;
 [ApiController]
 [Authorize]
 [Route("api/envios")]
-public sealed class EnviosControlador(IRegistrarEnvio registrar) : ControllerBase
+public sealed class EnviosControlador(IRegistrarEnvio registrar, IConsultarDocumentosEnvio consultarDocumentos) : ControllerBase
 {
+    [HttpGet("{numeroGuia:long}/documentos")]
+    [ProducesResponseType<DocumentosEnvioDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<DocumentosEnvioDto>> ConsultarDocumentos(long numeroGuia, CancellationToken cancelacion)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await consultarDocumentos.EjecutarAsync(numeroGuia, cancelacion));
+    }
+
     [HttpPost]
     [ProducesResponseType<EnvioRegistradoDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

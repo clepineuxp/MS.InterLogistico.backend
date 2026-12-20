@@ -111,6 +111,10 @@ public sealed class GuiasSqlServerPruebas
             Assert.Equal(new long[] { 1000001, 1000002 }, previos.Select((Envio envio) => envio.NumeroGuia));
             Assert.All(previos, (Envio envio) => Assert.Null(envio.Liquidacion));
             Assert.Empty(await contexto.CostosEnvios.ToArrayAsync());
+            DocumentosEnvioDto documentoHistorico = await new ConsultarDocumentosEnvio(new RepositorioEnvios(contexto),
+                new RepositorioCiudades(contexto)).EjecutarAsync(1000001, CancellationToken.None);
+            Assert.Equal(1000001, documentoHistorico.Remesa.NumeroGuia);
+            Assert.Null(documentoHistorico.Factura);
             Assert.All(previos, (Envio envio) => Assert.Equal("María", envio.Remitente.PrimerNombre));
             EnvioRegistradoDto tercero = await CrearCaso(contexto).EjecutarAsync(DatosEnviosPruebas.Solicitud(), operador, CancellationToken.None);
             Assert.Equal(1000003, tercero.NumeroGuia);
