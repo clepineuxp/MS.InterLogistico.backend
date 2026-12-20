@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+.vs/
+TestResults/
+**/TestResults/
+*.user
+*.suo
+.env
+coverage.*

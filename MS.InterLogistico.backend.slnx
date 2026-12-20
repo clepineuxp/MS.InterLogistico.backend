@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="MS.InterLogistico.backend.Aplicacion/MS.InterLogistico.backend.Aplicacion.csproj" />
+  <Project Path="MS.InterLogistico.backend.Dominio/MS.InterLogistico.backend.Dominio.csproj" />
+  <Project Path="MS.InterLogistico.backend.Infraestructura/MS.InterLogistico.backend.Infraestructura.csproj" />
+  <Project Path="MS.InterLogistico.backend.Presentacion/MS.InterLogistico.backend.Presentacion.csproj" />
+  <Project Path="Tests/Tests.csproj" />
+</Solution>

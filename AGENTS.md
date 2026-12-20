@@ -1,0 +1,34 @@
+# Reglas obligatorias del backend
+
+Leer este documento antes de ejecutar cualquier comando o modificar el proyecto. Si existe `../AGENTS.md`, leerlo también.
+
+## Manejo de Git
+
+- No hacer commits ni push sin una solicitud expresa del usuario. Autorizar un commit no autoriza un push.
+- Hacer commits únicamente en ramas `feature/hu-XX-descripcion`, con nombre, contenido y mensaje acordes a la historia de usuario trabajada.
+- No hacer commits directamente en `dev`, `main` u otras ramas de integración. La única excepción autorizada es el commit inicial en `dev` con la estructura del proyecto solicitado en esta sesión; no constituye autorización para futuros commits.
+- Separar cambios de otras historias de usuario y conservarlos sin commit hasta recibir una solicitud expresa.
+
+## Arquitectura y nombres
+
+- .NET 10, API REST, arquitectura hexagonal estricta con los proyectos `MS.InterLogistico.backend.Dominio`, `MS.InterLogistico.backend.Aplicacion`, `MS.InterLogistico.backend.Infraestructura` y `MS.InterLogistico.backend.Presentacion`, directamente en la raíz del backend, sin carpeta `src`.
+- Los archivos `.csproj`, nombres de ensamblados y namespaces de las cuatro capas deben usar el prefijo `MS.InterLogistico.backend.`. En las descripciones siguientes se utilizan los nombres cortos de las capas.
+- Todos los nombres propios (variables, parámetros, clases, métodos y carpetas) en español, sin tildes en identificadores. Conservar los nombres obligatorios de contratos y APIs externas, por ejemplo `Program`, `DbContext` y sus miembros sobrescritos.
+- Prohibido `var`: todos los tipos C# deben ser explícitos. `args` es el parámetro implícito del punto de entrada de .NET.
+- `Dominio` contiene únicamente entidades, contratos y modelos puros: `Entidades`, `Interfaces/CasosDeUso`, `Interfaces/Repositorios`, `Interfaces/Puertos`, `Interfaces/Adaptadores`, `Interfaces/Servicios`, `Dtos`, `Common`, `Enums` y `Ayudantes`. No incluir reglas de negocio, EF Core, HTTP ni adaptadores concretos.
+- `Aplicacion` contiene `CasosDeUso`, `Servicios` y `Ayudantes`. Las interfaces de estos casos y servicios permanecen en Dominio. Aquí reside la lógica de negocio por decisión expresa del usuario.
+- `Infraestructura` contiene persistencia SQL Server, repositorios y adaptadores de salida hacia Redis, S3 y APIs externas cuando se necesiten; también `Ayudantes`. EF Core no debe escapar de esta capa.
+- `Presentacion` contiene controladores y otros adaptadores de entrada (SignalR, workers cuando se requieran), configuración y `Ayudantes`. No contiene lógica de negocio.
+- Cada capa tiene `<NombreCapa>Modulo.cs` con un único método público `Configurar`. Presentacion invoca todos los módulos. Dominio solo puede referenciar las abstracciones de DI para cumplir este requisito; esta dependencia se limita a su módulo.
+- Dirección: Aplicacion -> Dominio; Infraestructura -> Dominio; Presentacion -> Aplicacion, Infraestructura y Dominio. Ninguna capa interna referencia Presentacion ni Infraestructura.
+- Usar Ayudantes para código realmente reutilizable; no crear helpers sin responsabilidad ni mover negocio a ellos.
+- SQL Server es el motor inicial. Configurar credenciales por user-secrets o variables de entorno; no añadir credenciales reales al repositorio.
+
+## Calidad y documentación
+
+- Mantener `Tests` con pruebas unitarias, de arquitectura e integración según corresponda. Cobertura de líneas y ramas >= 91% (estrictamente mayor al 90%). No excluir código de negocio ni módulos para elevarla.
+- Mantener `.editorconfig` para impedir tipos implícitos y ejecutar `dotnet format --verify-no-changes`, compilación y pruebas antes de entregar.
+- `README.md` explica arquitectura, preparación de SQL Server, configuración, arranque, pruebas y funcionalidades efectivamente implementadas.
+- La base no crea tablas ficticias ni introduce entidades ajenas a la prueba. Añadir migraciones cuando exista el primer modelo de negocio.
+
+- Esta revision contiene solo la estructura base. JWT y funcionalidades logisticas se incorporan en sus ramas feature.
