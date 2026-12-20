@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
@@ -54,12 +56,41 @@ public sealed class ConfiguracionSeguridadPruebas
         }));
     }
 
-    [Fact]
-    public void Arranque_RechazaConfiguracionJwtSinClave()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("no-base64")]
+    [InlineData("Y29ydGE=")]
+    public async Task Arranque_RechazaConfiguracionJwtAusenteOInvalida(string? clave)
     {
-        using FabricaApi fabrica = new();
-        fabrica.Configuracion["Jwt:ClaveFirma"] = string.Empty;
-        Assert.Throws<OptionsValidationException>(() => fabrica.CreateClient());
+        InicializadorPruebas inicializador = new();
+        using IHost hospedador = CrearHospedador(clave, inicializador);
+        IHostApplicationLifetime cicloVida = hospedador.Services.GetRequiredService<IHostApplicationLifetime>();
+
+        OptionsValidationException error = await Assert.ThrowsAsync<OptionsValidationException>(() => hospedador.StartAsync());
+
+        Assert.Equal(typeof(OpcionesJwt), error.OptionsType);
+        Assert.Contains(error.Failures, (string mensaje) => mensaje.Contains("ClaveFirma", StringComparison.Ordinal));
+        Assert.False(cicloVida.ApplicationStarted.IsCancellationRequested);
+        Assert.Equal(0, inicializador.Invocaciones);
+    }
+
+    [Fact]
+    public async Task Arranque_ConClaveJwtValidaIniciaElHostYLaBaseDatos()
+    {
+        InicializadorPruebas inicializador = new();
+        using IHost hospedador = CrearHospedador(DatosAutenticacionPruebas.ClaveFirma, inicializador);
+        IHostApplicationLifetime cicloVida = hospedador.Services.GetRequiredService<IHostApplicationLifetime>();
+
+        await hospedador.StartAsync();
+
+        Assert.True(cicloVida.ApplicationStarted.IsCancellationRequested);
+        Assert.Equal(1, inicializador.Invocaciones);
+
+        await hospedador.StopAsync();
+
+        Assert.True(cicloVida.ApplicationStopped.IsCancellationRequested);
     }
 
     [Fact]
@@ -104,6 +135,27 @@ public sealed class ConfiguracionSeguridadPruebas
             NombreUsuario = new string('x', 101),
             Contrasena = DatosAutenticacionPruebas.Contrasena
         }));
+    }
+
+    private static IHost CrearHospedador(string? clave, InicializadorPruebas inicializador)
+    {
+        // Controlar StartAsync y Dispose evita la carrera del host diferido de WebApplicationFactory
+        // cuando Program.Run libera el contenedor despues de un error de ValidateOnStart.
+        HostApplicationBuilder constructor = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+        {
+            DisableDefaults = true
+        });
+        constructor.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:ClaveFirma"] = clave,
+            ["Jwt:Emisor"] = "MS.InterLogistico.backend.Pruebas",
+            ["Jwt:Audiencia"] = "MS.InterLogistico.backend.ClientePruebas",
+            ["CargaInicial:Habilitada"] = "false",
+            ["InicializacionBaseDatos:AplicarMigracionesAlIniciar"] = "true"
+        });
+        constructor.Services.AddSingleton<IInicializadorBaseDatos>(inicializador);
+        SeguridadConfiguracion.Configurar(constructor.Services, constructor.Configuration);
+        return constructor.Build();
     }
 
     private sealed class InicializadorPruebas : IInicializadorBaseDatos
