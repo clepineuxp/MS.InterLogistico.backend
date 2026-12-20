@@ -162,6 +162,56 @@ public sealed class AutenticacionPruebas
     }
 
     [Fact]
+    public async Task Swagger_DocumentaEjemplosDeErrorEnOperaciones()
+    {
+        using FabricaApi fabrica = new();
+        using HttpClient cliente = CrearCliente(fabrica);
+        using HttpResponseMessage respuesta = await cliente.GetAsync("/swagger/v1/swagger.json");
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        using JsonDocument documento = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        JsonElement rutas = documento.RootElement.GetProperty("paths");
+        ValidarEjemplo(rutas, "/api/autenticacion/iniciar-sesion", "post", "400", "errors", 400);
+        ValidarEjemplo(rutas, "/api/autenticacion/iniciar-sesion", "post", "401", "detail", 401);
+        ValidarEjemplo(rutas, "/api/autenticacion/iniciar-sesion", "post", "429", "detail", 429);
+        ValidarEjemplo(rutas, "/api/autenticacion/iniciar-sesion", "post", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/autenticacion/sesion", "get", "401", "detail", 401);
+        ValidarEjemplo(rutas, "/api/autenticacion/sesion", "get", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/cotizaciones/parametros", "get", "503", "detail", 503);
+        ValidarEjemplo(rutas, "/api/cotizaciones/parametros", "get", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/cotizaciones", "post", "400", "errors", 400);
+        ValidarEjemplo(rutas, "/api/cotizaciones", "post", "422", "detail", 422);
+        ValidarEjemplo(rutas, "/api/cotizaciones", "post", "503", "detail", 503);
+        ValidarEjemplo(rutas, "/api/cotizaciones", "post", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/envios", "post", "400", "errors", 400);
+        ValidarEjemplo(rutas, "/api/envios", "post", "401", "detail", 401);
+        ValidarEjemplo(rutas, "/api/envios", "post", "422", "detail", 422);
+        ValidarEjemplo(rutas, "/api/envios", "post", "503", "detail", 503);
+        ValidarEjemplo(rutas, "/api/envios", "post", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/envios/{numeroGuia}/documentos", "get", "401", "detail", 401);
+        ValidarEjemplo(rutas, "/api/envios/{numeroGuia}/documentos", "get", "404", "detail", 404);
+        ValidarEjemplo(rutas, "/api/envios/{numeroGuia}/documentos", "get", "409", "detail", 409);
+        ValidarEjemplo(rutas, "/api/envios/{numeroGuia}/documentos", "get", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/reportes/ventas", "get", "400", "detail", 400);
+        ValidarEjemplo(rutas, "/api/reportes/ventas", "get", "401", "detail", 401);
+        ValidarEjemplo(rutas, "/api/reportes/ventas", "get", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/estado", "get", "500", "detail", 500);
+        ValidarEjemplo(rutas, "/api/ciudades", "get", "401", "detail", 401);
+        ValidarEjemplo(rutas, "/api/ciudades", "get", "500", "detail", 500);
+    }
+
+    private static void ValidarEjemplo(JsonElement rutas, string ruta, string metodo, string codigo,
+        string propiedadEsperada, int estadoEsperado)
+    {
+        JsonElement ejemplo = rutas.GetProperty(ruta).GetProperty(metodo)
+            .GetProperty("responses").GetProperty(codigo)
+            .GetProperty("content").GetProperty("application/json")
+            .GetProperty("example");
+        Assert.Equal(estadoEsperado, ejemplo.GetProperty("status").GetInt32());
+        Assert.True(ejemplo.TryGetProperty(propiedadEsperada, out JsonElement _));
+        Assert.True(ejemplo.TryGetProperty("traceId", out JsonElement _));
+    }
+
+    [Fact]
     public async Task Produccion_MantieneEstadoPublicoYNoPublicaSwagger()
     {
         using FabricaApi fabrica = new() { Entorno = "Production" };

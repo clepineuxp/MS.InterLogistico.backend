@@ -34,6 +34,7 @@ public static class PresentacionModulo
                 [new OpenApiSecuritySchemeReference("Bearer", documento)] = []
             });
             opciones.OperationFilter<SeguridadSwaggerFiltro>();
+            opciones.OperationFilter<EjemplosErrorSwaggerFiltro>();
         });
         servicios.AddRateLimiter((RateLimiterOptions opciones) =>
         {

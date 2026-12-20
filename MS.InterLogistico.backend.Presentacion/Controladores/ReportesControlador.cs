@@ -14,6 +14,7 @@ public sealed class ReportesControlador(IConsultarReporteVentas consultar) : Con
     [ProducesResponseType<ReporteVentasDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ReporteVentasDto>> Ventas(CancellationToken cancelacion,
         [FromQuery] int pagina = 1, [FromQuery] int tamanoPagina = 20)
     {
