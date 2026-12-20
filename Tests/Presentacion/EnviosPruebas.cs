@@ -111,6 +111,51 @@ public sealed class EnviosPruebas
         Assert.Empty(fabrica.Envios.Envios);
     }
 
+    [Fact]
+    public async Task Documentos_DevuelveRemesaCompletaYFacturaHistoricaAlRemitente()
+    {
+        using FabricaApi fabrica = new();
+        using HttpClient cliente = await CrearCliente(fabrica);
+        SolicitudEnvioDto solicitud = DatosEnviosPruebas.Solicitud() with
+        { Destinatario = DatosEnviosPruebas.Persona("05001") with { PrimerNombre = "Andrea" } };
+        using HttpResponseMessage creado = await cliente.PostAsJsonAsync("/api/envios", solicitud);
+        Assert.Equal(HttpStatusCode.Created, creado.StatusCode);
+        fabrica.Parametros.Parametros = null;
+        using HttpResponseMessage respuesta = await cliente.GetAsync("/api/envios/1000001/documentos");
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.True(respuesta.Headers.CacheControl?.NoStore);
+        DocumentosEnvioDto documentos = (await respuesta.Content.ReadFromJsonAsync<DocumentosEnvioDto>())!;
+        Assert.Equal("Andrea", documentos.Remesa.Destinatario.PrimerNombre);
+        Assert.Equal("María", documentos.Factura!.Titular.PrimerNombre);
+        Assert.Equal("Bogotá D.C.", documentos.Factura.Titular.Ciudad);
+        Assert.Equal("Calle 10 # 20-30", documentos.Factura.Titular.Direccion);
+        Assert.Equal(54085.50m, documentos.Factura.Cobro.Total);
+        Assert.Equal(1000001, documentos.Remesa.NumeroGuia);
+        fabrica.Envios.Envios[0].Liquidacion = null;
+        DocumentosEnvioDto historico = (await cliente.GetFromJsonAsync<DocumentosEnvioDto>("/api/envios/1000001/documentos"))!;
+        Assert.Null(historico.Factura);
+        Assert.Equal(documentos.Remesa, historico.Remesa);
+        Assert.Single(fabrica.Envios.Envios);
+    }
+
+    [Fact]
+    public async Task Documentos_ExigeJwtYDevuelve404Y409Controlados()
+    {
+        using FabricaApi fabrica = new();
+        using HttpClient anonimo = fabrica.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonimo.GetAsync("/api/envios/1000001/documentos")).StatusCode);
+        using HttpClient cliente = await CrearCliente(fabrica);
+        using HttpResponseMessage ausente = await cliente.GetAsync("/api/envios/1000001/documentos");
+        Assert.Equal(HttpStatusCode.NotFound, ausente.StatusCode);
+        Assert.Equal("Envio no encontrado", (await ausente.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+        using HttpResponseMessage creado = await cliente.PostAsJsonAsync("/api/envios", DatosEnviosPruebas.Solicitud());
+        Assert.Equal(HttpStatusCode.Created, creado.StatusCode);
+        fabrica.Ciudades.Ciudades.Clear();
+        using HttpResponseMessage conflicto = await cliente.GetAsync("/api/envios/1000001/documentos");
+        Assert.Equal(HttpStatusCode.Conflict, conflicto.StatusCode);
+        Assert.Equal("Documentos no disponibles", (await conflicto.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+    }
+
     private static async Task<HttpClient> CrearCliente(FabricaApi fabrica)
     {
         HttpClient cliente = fabrica.CreateClient(new() { BaseAddress = new Uri("https://localhost") });

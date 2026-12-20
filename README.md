@@ -227,11 +227,11 @@ La definición inicial de `RegistrarEnviosYCiudades` ya contiene la guía, su í
 
 **Actualización local:** detener la API anterior y volver a iniciarla desde el código actualizado; la configuración de desarrollo aplica las migraciones al arrancar. También puede ejecutarse `dotnet ef database update` con la API detenida. Backend y frontend deben actualizarse juntos porque el contrato 201 incorpora guía y cobro. No ejecutar el backend anterior contra el esquema nuevo.
 
-**Alcance del cierre de HU-02:** registro de envíos con cotizador y liquidación compartida adelantados de HU-03, y consecutivo SQL y desglose confirmado adelantados de HU-04 por solicitud expresa. Este alcance no completa toda HU-04: factura, impresión y el flujo adicional de confirmación de venta siguen pendientes.
+**Alcance del cierre de HU-02:** registro de envíos con cotizador y liquidación compartida adelantados de HU-03, y consecutivo SQL y desglose confirmado adelantados de HU-04 por solicitud expresa. Los documentos imprimibles se incorporan en HU-04, descrita más adelante.
 
 ## Funcionalidades pendientes
 
-Flujo adicional de confirmación de venta, factura al remitente, reportes e impresión. La guía consecutiva y el desglose al registrar ya están implementados. Angular ya incluye las features de cotizador público y login JWT.
+Módulo de reporte de ventas y acciones de reimpresión desde su grid (HU-05). El registro, la liquidación, el consecutivo y los documentos imprimibles de HU-04 están implementados.
 
 Referencias de implementación: [JWT Bearer en ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0), [PasswordHasher de Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration), [seeding de EF Core](https://learn.microsoft.com/en-us/ef/core/modeling/data-seeding).
 
@@ -280,3 +280,18 @@ La actualización copia **todos los importes y tasas existentes**, sin recalcula
 **Para actualizar:** detener la API anterior y reiniciarla desde el código actualizado; en desarrollo se aplican las migraciones al arrancar. También puede ejecutarse `dotnet ef database update --project MS.InterLogistico.backend.Infraestructura --startup-project MS.InterLogistico.backend.Presentacion -- --environment Development` con la API detenida. No ejecutar la API anterior contra el esquema separado. No se necesita recrear la base de datos.
 
 `CostosEnviosSqlServerPruebas` verifica actualización y reversión con cobros reales, tasas de seis decimales, SQL idempotente, integridad por identificador/guía y reversión del contador y del envío ante fallo del costo. `GuiasSqlServerPruebas` verifica además los costos de registros concurrentes y los históricos sin liquidación. Todas las pruebas SQL destructivas usan únicamente bases temporales `PruebaTecnica_Pruebas_*`.
+
+## HU-04 · Remesa y factura desde los datos registrados
+
+GET `/api/envios/{numeroGuia}/documentos` requiere JWT y devuelve `Cache-Control: no-store`. `ConsultarDocumentosEnvio` (Aplicacion) usa los contratos de repositorios en Dominio y los adaptadores SQL en Infraestructura para leer el envío y su costo, sin tracking ni escrituras. Los DTO de remesa, factura, contactos y paquete permanecen en Dominio/Dtos; el controlador y los códigos HTTP pertenecen a Presentacion.
+
+La respuesta contiene:
+
+- `remesa`: identificador técnico, guía real de SQL, fecha de registro, remitente y destinatario completos con ciudad/departamento, direcciones y teléfonos, peso, las tres medidas, volumen y valor declarado.
+- `factura`: referencia a la misma guía y fecha, `titular` **siempre igual al remitente**, condiciones de tarifa aplicadas y desglose confirmado de `CostosEnvios` (bruto, recargo, subtotal, porcentaje/valor de IVA y total).
+
+No se consultan las tarifas actuales para generar estos documentos. Cambiar tarifas o incluso dejar la configuración vigente inválida no altera los importes de una factura histórica. La consulta no inserta ventas, no consume consecutivos y no genera una nueva numeración de factura: el documento referencia la guía del envío conforme al enunciado. La presentación imprimible y el diálogo de impresión pertenecen a Angular.
+
+Guía inexistente o anterior al inicio del consecutivo: HTTP 404 con ProblemDetails. Datos de ciudad que no permiten formar el documento: HTTP 409 controlado. Sin JWT válido: HTTP 401. Los envíos antiguos sin un costo guardado devuelven su remesa y `factura: null`; no se inventan cobros. Angular permite imprimir su remesa e informa que la factura histórica no está disponible.
+
+Esta HU no requiere cambios de esquema: reutiliza Envios, CostosEnvios y Ciudades. Para probar el endpoint en desarrollo, reiniciar el backend actualizado y utilizar un token de sesión. Las pruebas de API registran únicamente en repositorios de prueba; las de SQL usan bases temporales `PruebaTecnica_Pruebas_*`. Los casos verifican titular remitente, contactos y paquete, protección JWT, 404/409, histórico sin costo y preservación de importes y tasas de seis decimales tras cambios SQL.

@@ -38,10 +38,21 @@ public sealed class RepositorioEnviosPruebas : IRepositorioEnvios
 {
     public List<Envio> Envios { get; } = [];
 
+    public Task<Envio?> ObtenerPorNumeroGuiaAsync(long numeroGuia, CancellationToken cancelacion)
+    {
+        cancelacion.ThrowIfCancellationRequested();
+        return Task.FromResult(Envios.SingleOrDefault((Envio envio) => envio.NumeroGuia == numeroGuia));
+    }
+
     public Task AgregarAsync(Envio envio, CancellationToken cancelacion)
     {
         cancelacion.ThrowIfCancellationRequested();
         envio.NumeroGuia = 1000001 + Envios.Count;
+        if (envio.Liquidacion is not null)
+        {
+            envio.Liquidacion.Identificador = envio.Identificador;
+            envio.Liquidacion.NumeroGuia = envio.NumeroGuia;
+        }
         Envios.Add(envio);
         return Task.CompletedTask;
     }

@@ -14,6 +14,16 @@ public sealed class ManejadorExcepciones(ILogger<ManejadorExcepciones> registrad
             await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status401Unauthorized,
                 "Credenciales invalidas", "El usuario o la contrasena no son validos.");
         }
+        else if (excepcion is EnvioNoEncontradoExcepcion)
+        {
+            await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status404NotFound,
+                "Envio no encontrado", excepcion.Message);
+        }
+        else if (excepcion is DocumentoEnvioNoDisponibleExcepcion)
+        {
+            await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status409Conflict,
+                "Documentos no disponibles", excepcion.Message);
+        }
         else if (excepcion is EnvioInvalidoExcepcion)
         {
             await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status422UnprocessableEntity,

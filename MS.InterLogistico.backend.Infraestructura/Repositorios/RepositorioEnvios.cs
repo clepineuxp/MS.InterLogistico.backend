@@ -8,6 +8,10 @@ namespace MS.InterLogistico.backend.Infraestructura.Repositorios;
 
 public sealed class RepositorioEnvios(ContextoBaseDatos contexto) : IRepositorioEnvios
 {
+    public Task<Envio?> ObtenerPorNumeroGuiaAsync(long numeroGuia, CancellationToken cancelacion) =>
+        contexto.Envios.AsNoTracking().Include((Envio envio) => envio.Liquidacion)
+            .SingleOrDefaultAsync((Envio envio) => envio.NumeroGuia == numeroGuia, cancelacion);
+
     public async Task AgregarAsync(Envio envio, CancellationToken cancelacion)
     {
         await using IDbContextTransaction transaccion = await contexto.Database.BeginTransactionAsync(cancelacion);
