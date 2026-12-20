@@ -17,8 +17,13 @@ public static class InfraestructuraModulo
         servicios.AddSingleton<IProtectorContrasenas, ProtectorContrasenas>();
         servicios.AddSingleton<IEmisorTokenAcceso, EmisorTokenJwt>();
         servicios.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
+        servicios.AddScoped<IRepositorioCiudades, RepositorioCiudades>();
+        servicios.AddScoped<IRepositorioEnvios, RepositorioEnvios>();
+        servicios.AddScoped<CargaInicialCiudades>();
+        servicios.AddScoped<IRepositorioParametrosCotizacion, RepositorioParametrosCotizacion>();
         servicios.AddScoped<IInicializadorBaseDatos, InicializadorBaseDatos>();
         servicios.AddScoped<CargaInicialUsuarios>();
+        servicios.AddScoped<CargaInicialParametrosCotizacion>();
         servicios.AddScoped<CargaInicialSistema>();
         servicios.AddDbContext<ContextoBaseDatos>((IServiceProvider proveedor, DbContextOptionsBuilder opciones) =>
             opciones.UseSqlServer(cadenaConexion)

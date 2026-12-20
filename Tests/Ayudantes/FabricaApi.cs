@@ -12,6 +12,9 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
 {
     public string Entorno { get; set; } = "Development";
     public RepositorioUsuariosPruebas Repositorio { get; } = new() { Usuario = DatosAutenticacionPruebas.CrearUsuario() };
+    public RepositorioParametrosPruebas Parametros { get; } = new();
+    public RepositorioCiudadesPruebas Ciudades { get; } = new();
+    public RepositorioEnviosPruebas Envios { get; } = new();
     public Dictionary<string, string?> Configuracion { get; } = new()
     {
         ["Jwt:ClaveFirma"] = DatosAutenticacionPruebas.ClaveFirma,
@@ -30,6 +33,12 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
         {
             servicios.RemoveAll<IRepositorioUsuarios>();
             servicios.AddSingleton<IRepositorioUsuarios>(Repositorio);
+            servicios.RemoveAll<IRepositorioParametrosCotizacion>();
+            servicios.AddSingleton<IRepositorioParametrosCotizacion>(Parametros);
+            servicios.RemoveAll<IRepositorioCiudades>();
+            servicios.AddSingleton<IRepositorioCiudades>(Ciudades);
+            servicios.RemoveAll<IRepositorioEnvios>();
+            servicios.AddSingleton<IRepositorioEnvios>(Envios);
             servicios.AddControllers().AddApplicationPart(typeof(SeguridadPruebasControlador).Assembly);
         });
     }

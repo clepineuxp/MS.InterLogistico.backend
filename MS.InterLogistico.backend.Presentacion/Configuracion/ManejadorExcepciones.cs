@@ -14,6 +14,21 @@ public sealed class ManejadorExcepciones(ILogger<ManejadorExcepciones> registrad
             await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status401Unauthorized,
                 "Credenciales invalidas", "El usuario o la contrasena no son validos.");
         }
+        else if (excepcion is EnvioInvalidoExcepcion)
+        {
+            await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status422UnprocessableEntity,
+                "No es posible registrar el envio", excepcion.Message);
+        }
+        else if (excepcion is CotizacionInvalidaExcepcion)
+        {
+            await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status422UnprocessableEntity,
+                "No es posible cotizar este paquete", excepcion.Message);
+        }
+        else if (excepcion is ParametrosCotizacionNoDisponiblesExcepcion)
+        {
+            await ProblemaHttpAyudante.EscribirAsync(contexto, StatusCodes.Status503ServiceUnavailable,
+                "Cotizador no disponible", "No fue posible consultar las tarifas. Intente nuevamente mas tarde.");
+        }
         else
         {
             registrador.LogError(excepcion, "Ocurrio un error inesperado al procesar la solicitud.");
