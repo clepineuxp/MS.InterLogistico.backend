@@ -21,6 +21,9 @@ if (aplicacion.Environment.IsDevelopment())
     aplicacion.UseSwagger();
     aplicacion.UseSwaggerUI();
 }
+aplicacion.UseAuthentication();
+aplicacion.UseAuthorization();
+aplicacion.UseRateLimiter();
 aplicacion.MapControllers();
 aplicacion.Run();
 

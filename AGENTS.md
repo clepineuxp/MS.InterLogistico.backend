@@ -30,5 +30,11 @@ Leer este documento antes de ejecutar cualquier comando o modificar el proyecto.
 - Mantener `.editorconfig` para impedir tipos implícitos y ejecutar `dotnet format --verify-no-changes`, compilación y pruebas antes de entregar.
 - `README.md` explica arquitectura, preparación de SQL Server, configuración, arranque, pruebas y funcionalidades efectivamente implementadas.
 - La base no crea tablas ficticias ni introduce entidades ajenas a la prueba. Añadir migraciones cuando exista el primer modelo de negocio.
+- Autenticación implementada: JWT Bearer, usuario inicial con hash Identity y carga solo-inserción, sesión protegida, ProblemDetails, límite de intentos y Swagger Bearer. Mantener las interfaces en Dominio, el caso de uso en Aplicacion, los adaptadores en Infraestructura y la configuración/entrada en Presentacion.
+- La clave de firma JWT se obtiene de user-secrets o variables de entorno, nunca del código. Validar firma, algoritmo permitido, emisor, audiencia y expiración. La autorización global requiere autenticación; solo marcar `[AllowAnonymous]` en endpoints deliberadamente públicos.
+- El usuario de prueba y su contraseña pública se documentan en README para esta evaluación; la contraseña inicial se configura externamente y en SQL Server solo se almacena su hash. No confundir estas credenciales públicas de prueba con secretos de producción.
+- La carga inicial usa `UseSeeding` y `UseAsyncSeeding` bajo el bloqueo de migración de EF Core. Insertar únicamente si no existe el identificador estable ni el nombre normalizado. No sobrescribir hash, nombre, estado, rol ni fechas existentes; no utilizar HasData para contraseñas.
+- Instancia local: `.\SQLEXPRESS`. Mantener `Encrypt=true`. Por autorización expresa del usuario, `TrustServerCertificate=true` se permite únicamente en la configuración de desarrollo; fuera de ella conservar la validación del certificado. No modificar permisos o certificados del equipo para sortear errores de conexión.
+- Las pruebas reales de SQL Server solo crean y eliminan bases temporales con prefijo `PruebaTecnica_Pruebas_`; no realizar pruebas destructivas sobre `PruebaTecnica` ni otras bases existentes.
 
-- Esta revision contiene solo la estructura base. JWT y funcionalidades logisticas se incorporan en sus ramas feature.
+- Proximas etapas: cotizacion publica, ciudades, registro de envios, remesas, facturas y reportes.
